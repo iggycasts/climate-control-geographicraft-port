@@ -15,6 +15,14 @@ Both maps are 32,768 blocks across, seed 12345, rendered in game with
 Land is coloured by climate: white snowy, teal cold, green temperate,
 yellow-green warm, orange hot.
 
+## Downloading a build
+
+Every push is built by GitHub Actions. Open the repository's **Actions** tab,
+click the newest successful **Build** run, and download **geoclimate-fabric** or
+**geoclimate-neoforge** under *Artifacts*. Each downloads as a zip holding one
+jar; unzip it and put the jar in `.minecraft/mods`. The Fabric jar also needs
+[Fabric API](https://modrinth.com/mod/fabric-api).
+
 ## Using it
 
 - **Single player:** Create World → More → World Type → **GeoClimate**.
