@@ -1,0 +1,132 @@
+# GeoClimate
+
+Continents, oceans and climate zones you can configure, for Minecraft 26.4.1 on
+**Fabric** and **NeoForge**. An unofficial successor to
+[Climate Control / Geographicraft](https://github.com/Zeno410/Geographicraft)
+by Zeno410, rewritten for the noise-based world generator Minecraft has used
+since 1.18. Licensed LGPL-3.0-or-later, like the original (see `NOTICE.md`).
+
+| Climate zones (default) | Latitude bands (`bandedClimateWidth: 2000`) |
+|---|---|
+| ![zones](docs/map-zones.png) | ![bands](docs/map-bands.png) |
+
+Both maps are 32,768 blocks across, seed 12345, rendered in game with
+`/geoclimate map 16384`. Blue is ocean (darker is deeper, pale blue is frozen).
+Land is coloured by climate: white snowy, teal cold, green temperate,
+yellow-green warm, orange hot.
+
+## Using it
+
+- **Single player:** Create World → More → World Type → **GeoClimate**.
+- **Server:** in `server.properties`, before the world is created:
+  `level-type=geoclimate\:geoclimate`
+- **Settings:** `config/geoclimate.json`, written with defaults on first start.
+  Settings are read when the server starts, so a change also affects chunks
+  generated later in existing worlds.
+- **Preview:** `/geoclimate map [radius]` (operators) writes a PNG of the area
+  around you into the world folder without generating any chunks.
+
+Only the overworld changes. The Nether and End are vanilla.
+
+## Settings
+
+Names match the original config where one exists. Distances are in blocks.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `bandedClimateWidth` | 0 | Above 0: climate depends on latitude (Z), in the original's repeating order warm, hot, warm, cool, snowy, cool. 0 uses zones instead. |
+| `bandedClimateOffset` | 0 | Shifts the bands by this many bands. |
+| `climateZoneSize` | 1536 | Typical width of one climate zone. |
+| `hotIncidence` / `warmIncidence` / `coolIncidence` / `snowyIncidence` | 3 / 2 / 2 / 3 | Relative share of each climate among zones. |
+| `extremeClimateSeparation` | false | Hot and snowy are always separated by a milder strip; this doubles its width. |
+| `climateBorderWobble` | 320 | How far zone and band borders wander from straight lines. |
+| `climateTransitionWidth` | 128 | Distance over which temperature blends between zones. |
+| `localTemperatureVariation` | 0.9 | 0–1: variety inside a zone (a hot zone has savanna and desert). |
+| `largeContinentFrequency` | 40 | Large continents (about 16000 × 8000), per thousand grid cells. |
+| `mediumContinentFrequency` | 100 | Medium continents (about 8000 × 4000). |
+| `smallContinentFrequency` | 60 | Small continents (about 4000 × 2000). |
+| `largeIslandFrequency` | 30 | Large islands (about 1000 × 500). |
+| `mediumIslandFrequency` | 15 | Medium islands (about 500 × 250). |
+| `separateLandmasses` | true | Cuts a channel where two landmasses overlap. |
+| `landExpansionRounds` | 1 | Each round above 1 makes landmasses 25% larger. |
+| `forceStartContinent` | true | Puts a small continent at the spawn point. |
+| `xSpawnOffset` / `zSpawnOffset` | 0 | Where that start continent goes. |
+| `mushroomIslandIncidence` | 10 | Mushroom islands, only in open ocean. |
+| `coastWobble` | 256 | How far coastlines wander from the landmass outline. |
+
+With the defaults about a quarter of the world is land.
+
+### Not ported yet
+
+From the original: per-biome frequency settings and modded-biome packages,
+mountain chains, river reduction and wider rivers, wide beaches, village biome
+control, random biomes, and applying the changes to the Default world type
+(`suppressInStandardWorlds` etc.). GeoClimate is a separate world type instead.
+
+## How it works
+
+Since 1.18 the overworld is driven by noise values. Biomes are picked from
+temperature, humidity, continentalness, erosion, depth and weirdness, and
+terrain height follows continentalness. GeoClimate replaces two of them:
+
+- **Continentalness** (`geoclimate:landmasses`, `core/LandmassLayout`): rotated
+  ellipses on jittered grids, one grid per size category, roughened by noise.
+  The signed distance to the nearest coast is turned into continentalness, so
+  terrain, beaches and ocean depth all follow the landmass layout.
+- **Temperature** (`geoclimate:climate`, `core/ClimateMap`): latitude bands or
+  random climate zones, each mapped to a range of vanilla temperatures, blended
+  smoothly across borders.
+
+Everything else (erosion, rivers, caves, mountains, structures) is vanilla. The
+`GeoClimate` world preset uses noise settings `geoclimate:overworld`. At build
+time, `generateWorldgenData` copies the vanilla overworld noise settings and
+every terrain function that depends on continentalness or temperature into
+the `geoclimate` namespace, redirected to the two replacements. Because they
+come from the Minecraft jar being built against, they stay in step with that
+version.
+
+## Building
+
+Needs JDK 25.
+
+```bash
+./gradlew build
+```
+
+Jars land in `fabric/build/libs/` and `neoforge/build/libs/`. The Fabric jar
+needs Fabric API.
+
+```bash
+./gradlew :common:test
+```
+
+```bash
+./gradlew :fabric:runServer
+```
+
+| Folder | Contents |
+|---|---|
+| `common/` | All logic, against vanilla classes only (via NeoForm). Compiled into both jars. |
+| `common/src/main/java/.../core/` | Pure-Java generators, unit-tested without Minecraft. |
+| `fabric/`, `neoforge/` | Thin entry points: register the two density function types and the command, load the config. |
+
+Versions live in `gradle.properties`.
+
+## Backporting
+
+Every version since 1.18 uses the same noise-driven generator, so the
+generators in `core/` port unchanged. What differs per version:
+
+- **Density function API.** 26.4.1 compiles functions into `DensitySampler`s.
+  Older versions such as 1.21 use `compute(FunctionContext)` / `fillArray`. Only
+  `LandmassFunction` and `ClimateFunction` (about 100 lines each) touch it.
+- **Noise JSON format.** 26.4.1 noise files use `base_octave` / `octave_count`.
+  Older versions such as 1.21 use `firstOctave` / `amplitudes`. That affects the three
+  files in `data/geoclimate/worldgen/noise/`.
+- **Names.** Older versions are obfuscated and need Mojang mappings, and some
+  classes were renamed (older versions have `ResourceLocation` where 26.x has
+  `Identifier`, for example).
+- **Loader APIs.** Command registration and registries changed a little.
+
+Copying the terrain functions needs no changes, because `generateWorldgenData`
+reads them from whichever Minecraft jar is being built against.

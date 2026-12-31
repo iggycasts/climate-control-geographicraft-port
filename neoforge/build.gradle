@@ -1,0 +1,24 @@
+plugins {
+    id 'net.neoforged.moddev'
+}
+
+neoForge {
+    version = neoforge_version
+    runs {
+        client { client(); gameDirectory = file('run/client') }
+        server { server(); gameDirectory = file('run/server'); programArgument '--nogui' }
+    }
+    mods {
+        "${mod_id}" { sourceSet sourceSets.main }
+    }
+}
+
+// The shared code is compiled straight into this jar.
+sourceSets.main {
+    java.srcDir project(':common').file('src/main/java')
+    resources.srcDir project(':common').file('src/main/resources')
+}
+
+sourceSets.main.resources.srcDir project(':common').layout.buildDirectory.dir('generated/worldgen')
+tasks.named('processResources') { dependsOn(':common:generateWorldgenData') }
+tasks.named('sourcesJar') { dependsOn(':common:generateWorldgenData') }

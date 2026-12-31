@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${version}",
+  "name": "${mod_name}",
+  "description": "Continents, oceans and climate zones you can configure. An unofficial successor to Climate Control / Geographicraft by Zeno410.",
+  "authors": [],
+  "contributors": ["Zeno410 (original Climate Control / Geographicraft)"],
+  "license": "${mod_license}",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["io.github.geoclimate.fabric.GeoClimateFabric"]
+  },
+  "depends": {
+    "fabricloader": ">=${fabric_loader_version}",
+    "fabric-api": "*",
+    "minecraft": "${fabric_minecraft_version_range}",
+    "java": ">=25"
+  }
+}
