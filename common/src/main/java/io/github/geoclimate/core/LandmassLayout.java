@@ -1,6 +1,7 @@
 package io.github.geoclimate.core;
 
 import io.github.geoclimate.config.GeoClimateConfig;
+import java.util.Locale;
 
 /**
  * Places continents and islands as rotated ellipses on jittered grids, one grid per
@@ -38,7 +39,7 @@ public final class LandmassLayout {
     static final double MUSHROOM_MIN_OFFSHORE = 1200.0;
 
     /** Sizes of the original mod's landmass seeds, in blocks (length x width). */
-    enum Category {
+    public enum Category {
         LARGE_CONTINENT(16000, 8000),
         MEDIUM_CONTINENT(8000, 4000),
         SMALL_CONTINENT(4000, 2000),
@@ -52,6 +53,21 @@ public final class LandmassLayout {
             this.length = length;
             this.width = width;
         }
+
+        /** The name used in the config file, such as {@code small_continent}. */
+        public String configName() {
+            return this.name().toLowerCase(Locale.ROOT);
+        }
+
+        /** The category with this config name, or null for {@code none} or an unknown name. */
+        public static Category fromConfigName(String name) {
+            for (Category category : values()) {
+                if (category.configName().equals(name)) {
+                    return category;
+                }
+            }
+            return null;
+        }
     }
 
     private final long seed;
@@ -60,7 +76,8 @@ public final class LandmassLayout {
     private final double scale;
     private final boolean separate;
     private final double coastWobble;
-    private final boolean startContinent;
+    /** The landmass placed at the spawn offset, or null for none. */
+    private final Category spawnLandmass;
     private final double startX;
     private final double startZ;
     private final double mushroomChance;
@@ -82,7 +99,7 @@ public final class LandmassLayout {
         }
         this.separate = config.separateLandmasses;
         this.coastWobble = config.coastWobble;
-        this.startContinent = config.forceStartContinent;
+        this.spawnLandmass = Category.fromConfigName(config.spawnLandmass);
         this.startX = config.xSpawnOffset;
         this.startZ = config.zSpawnOffset;
         this.mushroomChance = Math.min(1.0, config.mushroomIslandIncidence * FREQUENCY_TO_CHANCE * 2.5);
@@ -140,8 +157,10 @@ public final class LandmassLayout {
                 }
             }
         }
-        if (this.startContinent) {
-            Category start = Category.SMALL_CONTINENT;
+        if (this.spawnLandmass != null) {
+            // Full size for its category, long side along X. It does not count toward the
+            // category's frequency and is placed whatever the frequencies are.
+            Category start = this.spawnLandmass;
             double halfWidth = 0.5 * start.width * this.scale;
             double d = this.wobbled(ellipseDistance(x - this.startX, z - this.startZ, 0.5 * start.length * this.scale, halfWidth, 0.0), halfWidth, detail, roughness);
             if (d > best) {

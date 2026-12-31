@@ -57,12 +57,31 @@ Names match the original config where one exists. Distances are in blocks.
 | `mediumIslandFrequency` | 15 | Medium islands (about 500 × 250). |
 | `separateLandmasses` | true | Cuts a channel where two landmasses overlap. |
 | `landExpansionRounds` | 1 | Each round above 1 makes landmasses 25% larger. |
-| `forceStartContinent` | true | Puts a small continent at the spawn point. |
-| `xSpawnOffset` / `zSpawnOffset` | 0 | Where that start continent goes. |
+| `spawnLandmass` | `small_continent` | The landmass at spawn: `none`, `medium_island`, `large_island`, `small_continent`, `medium_continent` or `large_continent`. It's placed whatever the frequencies are, so it can be the only landmass of its kind. Replaces the original's `forceStartContinent` (old files with that set to `false` are read as `none`). |
+| `xSpawnOffset` / `zSpawnOffset` | 0 | Where the spawn landmass is centred. |
 | `mushroomIslandIncidence` | 10 | Mushroom islands, only in open ocean. |
 | `coastWobble` | 256 | How far coastlines wander from the landmass outline. |
 
 With the defaults about a quarter of the world is land.
+
+### Example: an island world with one continent
+
+Islands everywhere and a single small continent at spawn:
+
+```json
+{
+  "largeContinentFrequency": 0,
+  "mediumContinentFrequency": 0,
+  "smallContinentFrequency": 0,
+  "largeIslandFrequency": 60,
+  "mediumIslandFrequency": 60,
+  "spawnLandmass": "small_continent"
+}
+```
+
+Settings left out keep their defaults.
+
+![island world](docs/map-island-world.png)
 
 ### Not ported yet
 

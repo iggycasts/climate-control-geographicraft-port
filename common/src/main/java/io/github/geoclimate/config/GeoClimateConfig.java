@@ -2,12 +2,17 @@ package io.github.geoclimate.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+import io.github.geoclimate.core.LandmassLayout;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,6 +27,8 @@ public final class GeoClimateConfig {
     private static final Logger LOGGER = LoggerFactory.getLogger("geoclimate");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static volatile GeoClimateConfig current = new GeoClimateConfig();
+    static final String DEFAULT_SPAWN_LANDMASS = "small_continent";
+    static final String NO_SPAWN_LANDMASS = "none";
 
     // ---- Climate zones ----
     /** Width of latitude climate bands along Z. 0 or less uses climate zones instead. */
@@ -57,8 +64,13 @@ public final class GeoClimateConfig {
     public boolean separateLandmasses = true;
     /** Each round above 1 makes landmasses 25% larger. */
     public int landExpansionRounds = 1;
-    /** Places a small continent at the spawn offset. */
-    public boolean forceStartContinent = true;
+    /**
+     * The landmass placed at the spawn offset, whatever the frequencies are: {@code none},
+     * {@code medium_island}, {@code large_island}, {@code small_continent},
+     * {@code medium_continent} or {@code large_continent}. Replaces the original's
+     * forceStartContinent; a file with {@code "forceStartContinent": false} is read as {@code none}.
+     */
+    public String spawnLandmass = DEFAULT_SPAWN_LANDMASS;
     public int xSpawnOffset = 0;
     public int zSpawnOffset = 0;
     /** Mushroom islands per thousand deep-ocean cells. */
@@ -79,11 +91,11 @@ public final class GeoClimateConfig {
         GeoClimateConfig config = new GeoClimateConfig();
         if (Files.exists(file)) {
             try (Reader reader = Files.newBufferedReader(file)) {
-                GeoClimateConfig read = GSON.fromJson(reader, GeoClimateConfig.class);
+                GeoClimateConfig read = fromJson(JsonParser.parseReader(reader));
                 if (read != null) {
                     config = read;
                 }
-            } catch (IOException | JsonParseException e) {
+            } catch (IOException | JsonParseException | IllegalStateException | UnsupportedOperationException e) {
                 LOGGER.error("Could not read {}; using default settings", file, e);
             }
         }
@@ -96,6 +108,18 @@ public final class GeoClimateConfig {
         } catch (IOException e) {
             LOGGER.warn("Could not write {}", file, e);
         }
+    }
+
+    /** Parses a config, carrying older setting names over to their replacements. */
+    static GeoClimateConfig fromJson(JsonElement json) {
+        if (json != null && json.isJsonObject()) {
+            JsonObject object = json.getAsJsonObject();
+            JsonElement oldStart = object.remove("forceStartContinent");
+            if (oldStart != null && !object.has("spawnLandmass")) {
+                object.addProperty("spawnLandmass", oldStart.getAsBoolean() ? DEFAULT_SPAWN_LANDMASS : NO_SPAWN_LANDMASS);
+            }
+        }
+        return GSON.fromJson(json, GeoClimateConfig.class);
     }
 
     GeoClimateConfig sanitized() {
@@ -119,6 +143,13 @@ public final class GeoClimateConfig {
         c.landExpansionRounds = Math.clamp(c.landExpansionRounds, 0, 8);
         c.mushroomIslandIncidence = Math.clamp(c.mushroomIslandIncidence, 0, 1000);
         c.coastWobble = Math.max(0, c.coastWobble);
+        String spawn = c.spawnLandmass == null ? "" : c.spawnLandmass.trim().toLowerCase(Locale.ROOT);
+        if (!spawn.equals(NO_SPAWN_LANDMASS) && LandmassLayout.Category.fromConfigName(spawn) == null) {
+            LOGGER.warn("Unknown spawnLandmass \"{}\"; use none, medium_island, large_island, small_continent, "
+                + "medium_continent or large_continent. Using {}.", c.spawnLandmass, DEFAULT_SPAWN_LANDMASS);
+            spawn = DEFAULT_SPAWN_LANDMASS;
+        }
+        c.spawnLandmass = spawn;
         return c;
     }
 }

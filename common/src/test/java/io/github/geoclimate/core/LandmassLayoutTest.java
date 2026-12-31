@@ -83,6 +83,71 @@ class LandmassLayoutTest {
         }
     }
 
+    private static GeoClimateConfig onlySpawnLandmass(String type) {
+        GeoClimateConfig config = defaults();
+        config.largeContinentFrequency = 0;
+        config.mediumContinentFrequency = 0;
+        config.smallContinentFrequency = 0;
+        config.largeIslandFrequency = 0;
+        config.mediumIslandFrequency = 0;
+        config.mushroomIslandIncidence = 0;
+        config.spawnLandmass = type;
+        return config;
+    }
+
+    /**
+     * With every frequency at 0 the spawn landmass is the only land, so its size can be
+     * measured: land well inside its half-length along X, sea a little beyond it.
+     */
+    @Test
+    void spawnLandmassHasItsCategorySize() {
+        for (LandmassLayout.Category type : LandmassLayout.Category.values()) {
+            double halfLength = type.length / 2;
+            for (long seed = 0; seed < 5; seed++) {
+                LandmassLayout layout = new LandmassLayout(seed, onlySpawnLandmass(type.configName()));
+                assertTrue(c(layout, 0, 0) > -0.16F, type + ": spawn is sea");
+                assertTrue(c(layout, 0.5 * halfLength, 0) > -0.16F, type + ": sea at half its length");
+                assertTrue(c(layout, -0.5 * halfLength, 0) > -0.16F, type + ": sea at half its length");
+                assertTrue(c(layout, 1.4 * halfLength, 0) < -0.16F, type + ": land beyond its length");
+                assertTrue(c(layout, 0, 1.4 * type.width / 2) < -0.16F, type + ": land beyond its width");
+            }
+        }
+    }
+
+    @Test
+    void noSpawnLandmassLeavesSpawnAtSea() {
+        LandmassLayout layout = new LandmassLayout(3L, onlySpawnLandmass("none"));
+        assertTrue(c(layout, 0, 0) < -0.16F);
+    }
+
+    @Test
+    void spawnLandmassFollowsSpawnOffset() {
+        GeoClimateConfig config = onlySpawnLandmass("large_island");
+        config.xSpawnOffset = 30_000;
+        config.zSpawnOffset = -12_000;
+        LandmassLayout layout = new LandmassLayout(3L, config);
+        assertTrue(c(layout, 30_000, -12_000) > -0.16F);
+        assertTrue(c(layout, 0, 0) < -0.16F);
+    }
+
+    /** The example from the feature request: an island world with one small continent at spawn. */
+    @Test
+    void islandWorldWithCentralContinent() {
+        GeoClimateConfig config = defaults();
+        config.largeContinentFrequency = 0;
+        config.mediumContinentFrequency = 0;
+        config.smallContinentFrequency = 0;
+        config.largeIslandFrequency = 120;
+        config.mediumIslandFrequency = 120;
+        config.spawnLandmass = "small_continent";
+        LandmassLayout layout = new LandmassLayout(9L, config);
+        assertTrue(c(layout, 0, 0) > -0.16F, "spawn is not on the continent");
+        assertTrue(c(layout, 1000, 0) > -0.16F, "the continent is smaller than a small continent");
+        double land = landFraction(config);
+        System.out.printf("land fraction for an island world: %.3f%n", land);
+        assertTrue(land > 0.02 && land < 0.25, "land fraction " + land);
+    }
+
     @Test
     void landFractionIsAnOceanicWorld() {
         double land = landFraction(defaults());
@@ -98,7 +163,7 @@ class LandmassLayoutTest {
         none.smallContinentFrequency = 0;
         none.largeIslandFrequency = 0;
         none.mediumIslandFrequency = 0;
-        none.forceStartContinent = false;
+        none.spawnLandmass = "none";
         assertEquals(0.0, landFraction(none));
 
         GeoClimateConfig more = defaults();
