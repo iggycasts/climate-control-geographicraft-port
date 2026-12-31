@@ -1,0 +1,85 @@
+plugins {
+    id 'net.neoforged.moddev'
+}
+
+// Vanilla Minecraft only: code here must not touch Fabric or NeoForge APIs.
+neoForge {
+    neoFormVersion = neoform_version
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.13.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    // Libraries Minecraft ships, which the vanilla compile classpath does not carry into tests.
+    testRuntimeOnly 'com.google.code.gson:gson:2.15.0'
+    testRuntimeOnly 'org.slf4j:slf4j-api:2.0.20'
+}
+
+test { useJUnitPlatform() }
+
+// ---------------------------------------------------------------------------
+// The GeoClimate overworld is vanilla's overworld with two inputs swapped:
+// continentalness and temperature. Vanilla's terrain functions refer to
+// minecraft:overworld/continents by name, so every function that depends on it
+// (offset, factor, depth, final_density, ...) is copied into the geoclimate
+// namespace with its references redirected. Copying from the Minecraft jar at
+// build time keeps them in step with whatever version is being built for.
+// ---------------------------------------------------------------------------
+def generatedWorldgen = layout.buildDirectory.dir('generated/worldgen')
+
+tasks.register('generateWorldgenData') {
+    description = 'Derives GeoClimate noise settings and terrain functions from vanilla data.'
+    def classpath = configurations.compileClasspath
+    inputs.files(classpath).withNormalizer(ClasspathNormalizer)
+    outputs.dir(generatedWorldgen)
+    doLast {
+        def jar = classpath.files.find { it.name ==~ /vanilla-.*\.jar/ && !it.name.contains('sources') }
+        if (jar == null) throw new GradleException('Vanilla Minecraft jar not found on the compile classpath')
+
+        def prefix = 'data/minecraft/worldgen/density_function/'
+        def functions = [:]
+        String noiseSettings = null
+        new java.util.zip.ZipFile(jar).withCloseable { zip ->
+            zip.entries().each { e ->
+                if (e.name.startsWith(prefix) && e.name.endsWith('.json')) {
+                    functions['minecraft:' + e.name.substring(prefix.length(), e.name.length() - 5)] = zip.getInputStream(e).getText('UTF-8')
+                } else if (e.name == 'data/minecraft/worldgen/noise_settings/overworld.json') {
+                    noiseSettings = zip.getInputStream(e).getText('UTF-8')
+                }
+            }
+        }
+        if (noiseSettings == null) throw new GradleException('overworld noise settings not found in ' + jar.name)
+
+        // Functions replaced by GeoClimate, then everything in overworld/ that depends on them.
+        def replaced = ['minecraft:overworld/continents', 'minecraft:overworld/temperature'] as Set
+        def refPattern = ~/"(minecraft:[a-z0-9_\/.-]+)"/
+        def refs = functions.collectEntries { id, text -> [id, (text =~ refPattern).collect { it[1] }.findAll { functions.containsKey(it) } as Set] }
+        def affected = new LinkedHashSet(replaced)
+        boolean grew = true
+        while (grew) {
+            grew = false
+            refs.each { id, r ->
+                if (id.startsWith('minecraft:overworld/') && !affected.contains(id) && r.any { affected.contains(it) }) {
+                    affected << id
+                    grew = true
+                }
+            }
+        }
+        def redirect = { String text ->
+            text.replaceAll(refPattern) { all, id -> affected.contains(id) ? '"geoclimate:' + id.substring('minecraft:'.length()) + '"' : all }
+        }
+
+        def out = generatedWorldgen.get().asFile
+        project.delete(out)
+        affected.findAll { !replaced.contains(it) }.each { id ->
+            def file = new File(out, 'data/geoclimate/worldgen/density_function/' + id.substring('minecraft:'.length()) + '.json')
+            file.parentFile.mkdirs()
+            file.setText(redirect(functions[id]), 'UTF-8')
+        }
+        def settings = new File(out, 'data/geoclimate/worldgen/noise_settings/overworld.json')
+        settings.parentFile.mkdirs()
+        settings.setText(redirect(noiseSettings), 'UTF-8')
+        logger.lifecycle("GeoClimate: derived ${affected.size() - replaced.size()} density functions and overworld noise settings from ${jar.name}")
+    }
+}

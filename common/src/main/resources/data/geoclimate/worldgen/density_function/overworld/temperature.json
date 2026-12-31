@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:cache",
+  "input": {
+    "type": "geoclimate:climate",
+    "temperature": {
+      "type": "minecraft:noise",
+      "noise": "minecraft:temperature",
+      "shift_x": "minecraft:shift_x",
+      "shift_z": "minecraft:shift_z",
+      "xz_scale": 0.25,
+      "y_scale": 0.0
+    },
+    "wobble_x": {
+      "type": "minecraft:noise",
+      "noise": "geoclimate:border_wobble_x",
+      "xz_scale": 1.0,
+      "y_scale": 0.0
+    },
+    "wobble_z": {
+      "type": "minecraft:noise",
+      "noise": "geoclimate:border_wobble_z",
+      "xz_scale": 1.0,
+      "y_scale": 0.0
+    }
+  }
+}
