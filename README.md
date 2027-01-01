@@ -186,6 +186,17 @@ needs Fabric API.
 
 Versions live in `gradle.properties`.
 
+## Releasing
+
+1. Set `mod_version` in `gradle.properties` and add the version to
+   `CHANGELOG.md`.
+2. On GitHub, open Releases → Draft a new release, create the tag `v` +
+   the version (for example `v0.1.1`) on `main`, paste the changelog entry,
+   and publish.
+3. The Release workflow builds both jars from that tag and attaches them to
+   the release within a few minutes. It refuses to attach anything if the tag
+   and `mod_version` disagree.
+
 ## Backporting
 
 Every version since 1.18 uses the same noise-driven generator, so the
