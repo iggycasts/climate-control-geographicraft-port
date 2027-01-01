@@ -31,12 +31,24 @@ public final class DataPackOverworld {
     public record Result(WorldDimensions dimensions, Registry<LevelStem> dataPackDimensions) {}
 
     public static Optional<Result> combine(WorldDimensions saved, Registry<LevelStem> dataPackDimensions) {
-        Optional<LevelStem> theirs = dataPackDimensions.getOptional(LevelStem.OVERWORLD);
         LevelStem ours = saved.dimensions().get(LevelStem.OVERWORLD);
-        if (theirs.isEmpty() || ours == null
+        if (ours == null
             || !(ours.generator() instanceof NoiseBasedChunkGenerator geoclimate)
             || !WorldSettings.isGeoClimate(geoclimate.generatorSettings().value())) {
             return Optional.empty();
+        }
+        Optional<LevelStem> theirs = dataPackDimensions.getOptional(LevelStem.OVERWORLD);
+        if (theirs.isEmpty()) {
+            // Worlds customized before 0.1.0's aquifer fix saved settings that only reached the
+            // noise router; baking them in again reaches the aquifer settings too.
+            Optional<io.github.geoclimate.config.GeoClimateConfig> custom = WorldSettings.find(geoclimate.generatorSettings().value());
+            if (custom.isEmpty() || geoclimate.generatorSettings().unwrapKey().isPresent()) {
+                return Optional.empty();
+            }
+            NoiseGeneratorSettings repaired = WorldSettings.apply(geoclimate.generatorSettings().value(), custom.get());
+            Map<ResourceKey<LevelStem>, LevelStem> dimensions = new LinkedHashMap<>(saved.dimensions());
+            dimensions.put(LevelStem.OVERWORLD, new LevelStem(ours.type(), new NoiseBasedChunkGenerator(geoclimate.getBiomeSource(), Holder.direct(repaired))));
+            return Optional.of(new Result(new WorldDimensions(dimensions), dataPackDimensions));
         }
         LevelStem replacement = ours;
         if (theirs.get().generator() instanceof NoiseBasedChunkGenerator other && !WorldSettings.isGeoClimate(other.generatorSettings().value())) {

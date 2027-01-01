@@ -124,6 +124,12 @@ biomes and surface, with GeoClimate's continents and climate. This is tested
 with Terralith 3.0.0 on Fabric and NeoForge. `/geoclimate info` shows whether
 it's active.
 
+Terralith switches some special terrain (arches, craters, calderas, spikes,
+skylands) on and off by temperature. GeoClimate's climate zones change
+temperature faster than vanilla does, so these features can end abruptly at a
+climate border. A higher **Border Blending** (`climateTransitionWidth`) softens
+this.
+
 Add such mods before creating the world. In Minecraft 26.4.1, changing an
 existing world's overworld generator (for example, adding Terralith to a world
 that already has chunks) can crash chunk generation. That happens with or

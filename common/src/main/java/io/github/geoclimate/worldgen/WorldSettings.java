@@ -42,7 +42,7 @@ public final class WorldSettings {
                 return result;
             }
         };
-        return withRouter(noise, noise.noiseRouter().rewrite(rule));
+        return rewriteAll(noise, rule, noise.spawnTarget());
     }
 
     /**
@@ -70,7 +70,39 @@ public final class WorldSettings {
                 return result;
             }
         };
-        return withRouter(noise, noise.noiseRouter().rewrite(rule));
+        return rewriteAll(noise, rule, redirectSpawnTargets(noise.spawnTarget(), continents, temperature));
+    }
+
+    /**
+     * Spawn targets name their functions by registry reference (the codec allows nothing else),
+     * so they can only be pointed at GeoClimate's registered functions, not at inline ones.
+     * That covers worlds combined with a data pack's overworld; a customized world's spawn
+     * search still uses its registered functions.
+     */
+    private static java.util.List<net.minecraft.world.level.levelgen.SpawnTargetPoint> redirectSpawnTargets(
+        java.util.List<net.minecraft.world.level.levelgen.SpawnTargetPoint> targets, DensityFunction continents, DensityFunction temperature
+    ) {
+        java.util.Optional<net.minecraft.core.Holder<DensityFunction>> ourContinents = reference(continents);
+        java.util.Optional<net.minecraft.core.Holder<DensityFunction>> ourTemperature = reference(temperature);
+        return targets.stream().map(target -> {
+            Map<net.minecraft.core.Holder<DensityFunction>, net.minecraft.world.level.biome.Climate.Parameter> parameters = new java.util.LinkedHashMap<>();
+            target.parameters().forEach((function, parameter) -> {
+                net.minecraft.core.Holder<DensityFunction> key = function;
+                if (function.is(VANILLA_CONTINENTS) && ourContinents.isPresent()) {
+                    key = ourContinents.get();
+                } else if (function.is(VANILLA_TEMPERATURE) && ourTemperature.isPresent()) {
+                    key = ourTemperature.get();
+                }
+                parameters.put(key, parameter);
+            });
+            return new net.minecraft.world.level.levelgen.SpawnTargetPoint(parameters);
+        }).toList();
+    }
+
+    private static java.util.Optional<net.minecraft.core.Holder<DensityFunction>> reference(DensityFunction function) {
+        return function instanceof DensityFunctions.HolderHolder holder && holder.function().unwrapKey().isPresent()
+            ? java.util.Optional.of(holder.function())
+            : java.util.Optional.empty();
     }
 
     private static final net.minecraft.resources.ResourceKey<DensityFunction> VANILLA_CONTINENTS = net.minecraft.resources.ResourceKey.create(
@@ -78,18 +110,33 @@ public final class WorldSettings {
     private static final net.minecraft.resources.ResourceKey<DensityFunction> VANILLA_TEMPERATURE = net.minecraft.resources.ResourceKey.create(
         net.minecraft.core.registries.Registries.DENSITY_FUNCTION, net.minecraft.resources.Identifier.withDefaultNamespace("overworld/temperature"));
 
-    private static NoiseGeneratorSettings withRouter(NoiseGeneratorSettings noise, NoiseRouter router) {
+    /**
+     * Applies a rewrite to every density function in the settings: the noise router, and
+     * also the aquifer settings (which read surface level and depth, and so continentalness)
+     * and the debug functions. Rewriting only the router left water placed for a different
+     * land layout: oceans at sea level hanging over land, and walls of water.
+     */
+    private static NoiseGeneratorSettings rewriteAll(
+        NoiseGeneratorSettings noise, DfRewriteRule rule, java.util.List<net.minecraft.world.level.levelgen.SpawnTargetPoint> spawnTarget
+    ) {
+        NoiseRouter router = noise.noiseRouter().rewrite(rule);
+        var aquifers = noise.aquifers().map(config -> config.rewrite(rule));
+        var debug = new NoiseGeneratorSettings.DebugFunctions(
+            noise.debugFunctions().functions().stream()
+                .map(entry -> new NoiseGeneratorSettings.DebugFunctionEntry(entry.label(), rule.rewrite(entry.function())))
+                .toList()
+        );
         return new NoiseGeneratorSettings(
             noise.noiseSettings(),
             noise.defaultFluid(),
             router,
             noise.materialRule(),
-            noise.spawnTarget(),
+            spawnTarget,
             noise.seaLevel(),
             noise.disableMobGeneration(),
-            noise.aquifers(),
+            aquifers,
             noise.useLegacyRandomSource(),
-            noise.debugFunctions()
+            debug
         );
     }
 
