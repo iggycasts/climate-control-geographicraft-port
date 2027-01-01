@@ -34,6 +34,8 @@ jar; unzip it and put the jar in `.minecraft/mods`. The Fabric jar also needs
   settings for worlds created without it (servers).
 - **Preview:** `/geoclimate map [radius]` (operators) writes a PNG of the area
   around you into the world folder without generating any chunks.
+- **Check:** `/geoclimate info` says whether GeoClimate is generating the
+  current dimension, and from which settings.
 
 Only the overworld changes. The Nether and End are vanilla.
 
@@ -111,6 +113,21 @@ From the original: per-biome frequency settings and modded-biome packages,
 mountain chains, river reduction and wider rivers, wide beaches, village biome
 control, random biomes, and applying the changes to the Default world type
 (`suppressInStandardWorlds` etc.). GeoClimate is a separate world type instead.
+
+## Other world generation mods
+
+Mods and data packs that replace the whole overworld (they ship their own
+`dimension/overworld.json`; Terralith is one) normally win over any world type,
+so in vanilla they would silently replace GeoClimate. In a world created as
+GeoClimate, GeoClimate combines with them instead: their terrain shaping,
+biomes and surface, with GeoClimate's continents and climate. This is tested
+with Terralith 3.0.0 on Fabric and NeoForge. `/geoclimate info` shows whether
+it's active.
+
+Add such mods before creating the world. In Minecraft 26.4.1, changing an
+existing world's overworld generator (for example, adding Terralith to a world
+that already has chunks) can crash chunk generation. That happens with or
+without GeoClimate.
 
 ## How it works
 

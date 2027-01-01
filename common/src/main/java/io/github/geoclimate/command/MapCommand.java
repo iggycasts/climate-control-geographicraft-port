@@ -40,11 +40,35 @@ public final class MapCommand {
         dispatcher.register(
             Commands.literal(GeoClimate.MOD_ID)
                 .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                .then(Commands.literal("info").executes(c -> info(c.getSource())))
                 .then(Commands.literal("map")
                     .executes(c -> start(c.getSource(), 8192))
                     .then(Commands.argument("radius", IntegerArgument.integer(512, 65536))
                         .executes(c -> start(c.getSource(), IntegerArgument.getInteger(c, "radius")))))
         );
+    }
+
+    /** Reports whether this dimension actually generates with GeoClimate, and from which settings. */
+    private static int info(CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        var generator = level.getChunkSource().getGenerator();
+        String settingsName = "(not a noise generator)";
+        boolean geoclimate = false;
+        String origin = "";
+        if (generator instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator noise) {
+            var holder = noise.generatorSettings();
+            settingsName = holder.unwrapKey().map(k -> k.identifier().toString()).orElse("built for this world");
+            geoclimate = io.github.geoclimate.worldgen.WorldSettings.isGeoClimate(holder.value());
+            origin = io.github.geoclimate.worldgen.WorldSettings.find(holder.value()).isPresent()
+                ? "settings saved in this world" : "settings from config/geoclimate.json";
+        }
+        String biomes = generator.getBiomeSource().getClass().getSimpleName();
+        String message = geoclimate
+            ? "GeoClimate is generating " + level.dimension().identifier() + " (noise settings " + settingsName + ", " + origin + ", biome source " + biomes + ")."
+            : "GeoClimate is NOT generating " + level.dimension().identifier() + ": it uses noise settings " + settingsName + " (biome source " + biomes + ").";
+        GeoClimate.LOGGER.info(message);
+        source.sendSuccess(() -> Component.literal(message), false);
+        return geoclimate ? 1 : 0;
     }
 
     private static int start(CommandSourceStack source, int radius) {

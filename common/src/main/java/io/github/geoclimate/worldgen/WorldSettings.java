@@ -7,6 +7,7 @@ import java.util.Optional;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
+import net.minecraft.world.level.levelgen.densityfunction.DensityFunctions;
 import net.minecraft.world.level.levelgen.densityfunction.DfRewriteRule;
 
 /**
@@ -41,7 +42,43 @@ public final class WorldSettings {
                 return result;
             }
         };
-        NoiseRouter router = noise.noiseRouter().rewrite(rule);
+        return withRouter(noise, noise.noiseRouter().rewrite(rule));
+    }
+
+    /**
+     * Another overworld's noise settings with its continentalness and temperature taken
+     * from GeoClimate: every reference to {@code minecraft:overworld/continents} or
+     * {@code minecraft:overworld/temperature}, however deep (terrain shape, erosion, biome
+     * inputs), is replaced by the given functions. Everything else stays as it was.
+     */
+    public static NoiseGeneratorSettings redirect(NoiseGeneratorSettings noise, DensityFunction continents, DensityFunction temperature) {
+        Map<DensityFunction, DensityFunction> done = new IdentityHashMap<>();
+        DfRewriteRule rule = new DfRewriteRule() {
+            @Override
+            public DensityFunction rewrite(DensityFunction function) {
+                DensityFunction result = done.get(function);
+                if (result == null) {
+                    if (function instanceof DensityFunctions.HolderHolder holder && holder.function().is(VANILLA_CONTINENTS)) {
+                        result = continents;
+                    } else if (function instanceof DensityFunctions.HolderHolder holder && holder.function().is(VANILLA_TEMPERATURE)) {
+                        result = temperature;
+                    } else {
+                        result = function.rewriteChildren(this);
+                    }
+                    done.put(function, result);
+                }
+                return result;
+            }
+        };
+        return withRouter(noise, noise.noiseRouter().rewrite(rule));
+    }
+
+    private static final net.minecraft.resources.ResourceKey<DensityFunction> VANILLA_CONTINENTS = net.minecraft.resources.ResourceKey.create(
+        net.minecraft.core.registries.Registries.DENSITY_FUNCTION, net.minecraft.resources.Identifier.withDefaultNamespace("overworld/continents"));
+    private static final net.minecraft.resources.ResourceKey<DensityFunction> VANILLA_TEMPERATURE = net.minecraft.resources.ResourceKey.create(
+        net.minecraft.core.registries.Registries.DENSITY_FUNCTION, net.minecraft.resources.Identifier.withDefaultNamespace("overworld/temperature"));
+
+    private static NoiseGeneratorSettings withRouter(NoiseGeneratorSettings noise, NoiseRouter router) {
         return new NoiseGeneratorSettings(
             noise.noiseSettings(),
             noise.defaultFluid(),
