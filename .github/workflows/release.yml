@@ -1,11 +1,17 @@
-# When a release is published on GitHub, builds both mod jars from the release's tag
-# and attaches them to the release. The tag (for example v0.1.1) must match
+# Builds both mod jars from a release's tag and attaches them to that release. Runs
+# when a release is published, or by hand: Actions -> Release -> Run workflow, giving
+# the release's tag. The release's tag or title (for example v0.1.1) must match
 # mod_version in gradle.properties, so jars are never labelled with the wrong version.
 name: Release
 
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release to attach the jars to
+        required: true
 
 permissions:
   contents: write
@@ -13,17 +19,20 @@ permissions:
 jobs:
   attach-jars:
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ env.TAG }}
 
-      - name: Check the tag matches the mod version
+      - name: Check the release matches the mod version
         run: |
           version=$(grep '^mod_version=' gradle.properties | cut -d= -f2)
-          tag="${{ github.event.release.tag_name }}"
-          if [ "${tag#v}" != "$version" ]; then
-            echo "::error::Release tag $tag does not match mod_version=$version in gradle.properties"
+          title=$(gh release view "$TAG" --json name --jq .name)
+          if [ "${TAG#v}" != "$version" ] && [ "${title#v}" != "$version" ]; then
+            echo "::error::Release $TAG (titled '$title') does not match mod_version=$version in gradle.properties"
             exit 1
           fi
 
@@ -38,9 +47,7 @@ jobs:
         run: ./gradlew build
 
       - name: Attach jars to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           jars=$(ls fabric/build/libs/*.jar neoforge/build/libs/*.jar | grep -v -- '-sources.jar')
           echo "Attaching: $jars"
-          gh release upload "${{ github.event.release.tag_name }}" $jars --clobber
+          gh release upload "$TAG" $jars --clobber

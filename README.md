@@ -194,8 +194,10 @@ Versions live in `gradle.properties`.
    the version (for example `v0.1.1`) on `main`, paste the changelog entry,
    and publish.
 3. The Release workflow builds both jars from that tag and attaches them to
-   the release within a few minutes. It refuses to attach anything if the tag
-   and `mod_version` disagree.
+   the release within a few minutes. It refuses to attach anything unless the
+   release's tag or title matches `mod_version`.
+4. If the jars don't appear, run it by hand: Actions → Release → Run
+   workflow, and enter the release's tag.
 
 ## Backporting
 
