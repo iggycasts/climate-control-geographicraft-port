@@ -24,8 +24,8 @@ public final class LandmassLayout {
     /** Width of the channel cut between two landmasses when they are kept separate. */
     static final double CHANNEL = 48.0;
     /** Frequency per thousand times this is the chance that a grid cell holds a landmass. */
-    static final double FREQUENCY_TO_CHANCE = 4.0 / 1000.0;
-    static final double MUSHROOM_CELL = 3000.0;
+    public static final double FREQUENCY_TO_CHANCE = 4.0 / 1000.0;
+    public static final double MUSHROOM_CELL = 3000.0;
     /** Largest coastline roughness, in blocks; small islands get less (see wobbled). */
     static final double ROUGHNESS = 48.0;
     /**
@@ -52,6 +52,16 @@ public final class LandmassLayout {
         Category(double length, double width) {
             this.length = length;
             this.width = width;
+        }
+
+        /** Typical length in blocks, before landExpansionRounds scaling. */
+        public double length() {
+            return this.length;
+        }
+
+        /** Typical width in blocks, before landExpansionRounds scaling. */
+        public double width() {
+            return this.width;
         }
 
         /** The name used in the config file, such as {@code small_continent}. */
@@ -84,12 +94,12 @@ public final class LandmassLayout {
 
     public LandmassLayout(long seed, GeoClimateConfig config) {
         this.seed = seed;
-        this.chance[Category.LARGE_CONTINENT.ordinal()] = config.largeContinentFrequency * FREQUENCY_TO_CHANCE;
-        this.chance[Category.MEDIUM_CONTINENT.ordinal()] = config.mediumContinentFrequency * FREQUENCY_TO_CHANCE;
-        this.chance[Category.SMALL_CONTINENT.ordinal()] = config.smallContinentFrequency * FREQUENCY_TO_CHANCE;
-        this.chance[Category.LARGE_ISLAND.ordinal()] = config.largeIslandFrequency * FREQUENCY_TO_CHANCE;
-        this.chance[Category.MEDIUM_ISLAND.ordinal()] = config.mediumIslandFrequency * FREQUENCY_TO_CHANCE;
-        this.scale = 1.0 + 0.25 * (config.landExpansionRounds - 1);
+        this.chance[Category.LARGE_CONTINENT.ordinal()] = landmassChance(config.largeContinentFrequency);
+        this.chance[Category.MEDIUM_CONTINENT.ordinal()] = landmassChance(config.mediumContinentFrequency);
+        this.chance[Category.SMALL_CONTINENT.ordinal()] = landmassChance(config.smallContinentFrequency);
+        this.chance[Category.LARGE_ISLAND.ordinal()] = landmassChance(config.largeIslandFrequency);
+        this.chance[Category.MEDIUM_ISLAND.ordinal()] = landmassChance(config.mediumIslandFrequency);
+        this.scale = landScale(config.landExpansionRounds);
         for (Category category : Category.values()) {
             // A landmass in a cell R+1 away has its centre at least (R + 0.25) cells off and reaches
             // at most half a cell toward us, plus coast wobble and roughness (together at most
@@ -102,7 +112,22 @@ public final class LandmassLayout {
         this.spawnLandmass = Category.fromConfigName(config.spawnLandmass);
         this.startX = config.xSpawnOffset;
         this.startZ = config.zSpawnOffset;
-        this.mushroomChance = Math.min(1.0, config.mushroomIslandIncidence * FREQUENCY_TO_CHANCE * 2.5);
+        this.mushroomChance = mushroomChance(config.mushroomIslandIncidence);
+    }
+
+    /** Chance that a grid cell holds a landmass, for a frequency per thousand. */
+    public static double landmassChance(int frequency) {
+        return Math.min(1.0, frequency * FREQUENCY_TO_CHANCE);
+    }
+
+    /** Chance that an open-ocean {@link #MUSHROOM_CELL} cell holds a mushroom island. */
+    public static double mushroomChance(int incidence) {
+        return Math.min(1.0, incidence * FREQUENCY_TO_CHANCE * 2.5);
+    }
+
+    /** How much landExpansionRounds scales every landmass and its grid. */
+    public static double landScale(int landExpansionRounds) {
+        return 1.0 + 0.25 * (landExpansionRounds - 1);
     }
 
     /**

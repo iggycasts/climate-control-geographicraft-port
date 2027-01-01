@@ -8,6 +8,7 @@
   "contributors": ["Zeno410 (original Climate Control / Geographicraft)"],
   "license": "${mod_license}",
   "environment": "*",
+  "mixins": ["geoclimate.mixins.json"],
   "entrypoints": {
     "main": ["io.github.geoclimate.fabric.GeoClimateFabric"]
   },

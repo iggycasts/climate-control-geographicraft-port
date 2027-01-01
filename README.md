@@ -25,20 +25,42 @@ jar; unzip it and put the jar in `.minecraft/mods`. The Fabric jar also needs
 
 ## Using it
 
-- **Single player:** Create World → More → World Type → **GeoClimate**.
+- **Single player:** Create World → World → World Type → **GeoClimate**, then
+  **Customize** to change any setting for that world (see below).
 - **Server:** in `server.properties`, before the world is created:
   `level-type=geoclimate\:geoclimate`
-- **Settings:** `config/geoclimate.json`, written with defaults on first start.
-  Settings are read when the server starts, so a change also affects chunks
-  generated later in existing worlds.
+- **Settings file:** `config/geoclimate.json`, written with defaults on first
+  start. It provides the starting values on the Customize screen, and the
+  settings for worlds created without it (servers).
 - **Preview:** `/geoclimate map [radius]` (operators) writes a PNG of the area
   around you into the world folder without generating any chunks.
 
 Only the overworld changes. The Nether and End are vanilla.
 
+## Customize screen
+
+| | |
+|---|---|
+| ![customize](docs/customize-screen.png) | ![tooltip](docs/customize-tooltip.png) |
+
+Every setting below is on the Customize button of the GeoClimate world type.
+Hover over one for what it does. Landmass frequencies are shown as the share
+of regions that get one (for example, "Large Continents: 16%" means 16% of
+16,000 × 16,000-block regions hold a large continent). Climate weights show
+the share of zones they produce.
+
+**Done** saves the settings into that world, in its
+`data/minecraft/world_gen_settings.dat`. Each customized world keeps its own
+settings, and later edits to the config file don't change it. **Defaults**
+restores GeoClimate's built-in defaults, and **Cancel** or Escape leaves the
+world as it was. Worlds created without the screen (for example, servers)
+read `config/geoclimate.json` each time they start.
+
 ## Settings
 
 Names match the original config where one exists. Distances are in blocks.
+On the Customize screen, "Small Islands" is `mediumIslandFrequency` (the
+original's smallest size).
 
 | Setting | Default | What it does |
 |---|---|---|

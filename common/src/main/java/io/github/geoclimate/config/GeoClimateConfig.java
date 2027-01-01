@@ -6,6 +6,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.JsonOps;
 import io.github.geoclimate.core.LandmassLayout;
 import java.io.IOException;
 import java.io.Reader;
@@ -28,6 +32,23 @@ public final class GeoClimateConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static volatile GeoClimateConfig current = new GeoClimateConfig();
     static final String DEFAULT_SPAWN_LANDMASS = "small_continent";
+
+    /**
+     * Stores a full set of settings inside world data (the world's generator in level.dat),
+     * using the same field names as the config file. Missing fields take their defaults and
+     * old names are migrated, exactly as when reading the file.
+     */
+    public static final Codec<GeoClimateConfig> CODEC = Codec.PASSTHROUGH.comapFlatMap(
+        dynamic -> {
+            try {
+                GeoClimateConfig config = fromJson(booleansFromNumbers(dynamic.convert(JsonOps.INSTANCE).getValue()));
+                return config == null ? DataResult.error(() -> "GeoClimate settings are empty") : DataResult.success(config.sanitized());
+            } catch (RuntimeException e) {
+                return DataResult.error(() -> "Invalid GeoClimate settings: " + e.getMessage());
+            }
+        },
+        config -> new Dynamic<>(JsonOps.INSTANCE, GSON.toJsonTree(config))
+    );
     static final String NO_SPAWN_LANDMASS = "none";
 
     // ---- Climate zones ----
@@ -82,6 +103,22 @@ public final class GeoClimateConfig {
         return current;
     }
 
+    /** An independent copy, safe to edit. */
+    public GeoClimateConfig copy() {
+        return GSON.fromJson(GSON.toJsonTree(this), GeoClimateConfig.class);
+    }
+
+    // Value equality matters: world generation deduplicates identical functions by equals().
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof GeoClimateConfig config && GSON.toJsonTree(this).equals(GSON.toJsonTree(config));
+    }
+
+    @Override
+    public int hashCode() {
+        return GSON.toJsonTree(this).hashCode();
+    }
+
     public static void set(GeoClimateConfig config) {
         current = config.sanitized();
     }
@@ -110,6 +147,23 @@ public final class GeoClimateConfig {
         }
     }
 
+    /**
+     * World data is NBT, which has no boolean type: true and false are saved as the bytes 1
+     * and 0 and come back as numbers. Turns them back into booleans for the boolean fields.
+     */
+    static JsonElement booleansFromNumbers(JsonElement json) {
+        if (json != null && json.isJsonObject()) {
+            JsonObject object = json.getAsJsonObject();
+            for (java.lang.reflect.Field field : GeoClimateConfig.class.getFields()) {
+                JsonElement value = object.get(field.getName());
+                if (field.getType() == boolean.class && value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()) {
+                    object.addProperty(field.getName(), value.getAsDouble() != 0.0);
+                }
+            }
+        }
+        return json;
+    }
+
     /** Parses a config, carrying older setting names over to their replacements. */
     static GeoClimateConfig fromJson(JsonElement json) {
         if (json != null && json.isJsonObject()) {
@@ -122,7 +176,7 @@ public final class GeoClimateConfig {
         return GSON.fromJson(json, GeoClimateConfig.class);
     }
 
-    GeoClimateConfig sanitized() {
+    public GeoClimateConfig sanitized() {
         GeoClimateConfig c = this;
         c.climateZoneSize = Math.max(64, c.climateZoneSize);
         c.hotIncidence = Math.max(0, c.hotIncidence);

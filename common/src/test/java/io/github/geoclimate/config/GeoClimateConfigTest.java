@@ -2,7 +2,9 @@ package io.github.geoclimate.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,5 +51,48 @@ class GeoClimateConfigTest {
         assertEquals(true, written.contains("\"spawnLandmass\": \"none\""), written);
         assertEquals(100, GeoClimateConfig.get().coastWobble);
         GeoClimateConfig.set(new GeoClimateConfig());
+    }
+
+    /** Settings saved into world data read back identically, and equal copies compare equal. */
+    @Test
+    void worldDataRoundTrip() {
+        GeoClimateConfig original = new GeoClimateConfig();
+        original.spawnLandmass = "large_island";
+        original.largeContinentFrequency = 0;
+        original.bandedClimateWidth = 3000;
+        original.localTemperatureVariation = 0.35;
+        JsonElement saved = GeoClimateConfig.CODEC.encodeStart(JsonOps.INSTANCE, original).getOrThrow();
+        GeoClimateConfig loaded = GeoClimateConfig.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
+        assertEquals(original, loaded);
+        assertEquals(original.hashCode(), loaded.hashCode());
+        assertEquals(original, original.copy());
+        org.junit.jupiter.api.Assertions.assertNotEquals(new GeoClimateConfig(), loaded);
+    }
+
+    /** World data saved by an older version (missing fields, old names) still loads. */
+    @Test
+    void worldDataToleratesOldFields() {
+        GeoClimateConfig loaded = GeoClimateConfig.CODEC
+            .parse(JsonOps.INSTANCE, JsonParser.parseString("{\"forceStartContinent\": false, \"hotIncidence\": 5}"))
+            .getOrThrow();
+        assertEquals("none", loaded.spawnLandmass);
+        assertEquals(5, loaded.hotIncidence);
+        assertEquals(new GeoClimateConfig().coolIncidence, loaded.coolIncidence);
+    }
+
+    /**
+     * World data is saved as NBT, where booleans become bytes. Settings must survive that
+     * round trip (a customized world failed to reopen before this was handled).
+     */
+    @Test
+    void nbtRoundTrip() {
+        GeoClimateConfig original = new GeoClimateConfig();
+        original.separateLandmasses = false;
+        original.extremeClimateSeparation = true;
+        original.spawnLandmass = "medium_continent";
+        original.localTemperatureVariation = 0.35;
+        net.minecraft.nbt.Tag saved = GeoClimateConfig.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, original).getOrThrow();
+        GeoClimateConfig loaded = GeoClimateConfig.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, saved).getOrThrow();
+        assertEquals(original, loaded);
     }
 }

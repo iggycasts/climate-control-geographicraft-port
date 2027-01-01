@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.geoclimate.GeoClimate;
 import io.github.geoclimate.config.GeoClimateConfig;
 import io.github.geoclimate.core.ClimateMap;
+import java.util.Optional;
 import net.minecraft.util.Interval;
 import net.minecraft.world.level.levelgen.densityfunction.DensityBuffer;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
@@ -18,22 +19,30 @@ import net.minecraft.world.level.levelgen.densityfunction.ScopedDensityBuffer;
  * {@code geoclimate:climate}: temperature from {@link ClimateMap}.
  * {@code temperature} is vanilla temperature noise for variation inside a climate;
  * {@code wobble_x} and {@code wobble_z} are noises in roughly [-1, 1] that bend borders.
+ * {@code settings} (optional) are this world's own settings, written when the world was
+ * customized at creation; without them the config file's settings are used.
  */
-public record ClimateFunction(DensityFunction temperature, DensityFunction wobbleX, DensityFunction wobbleZ) implements DensityFunction {
+public record ClimateFunction(DensityFunction temperature, DensityFunction wobbleX, DensityFunction wobbleZ, Optional<GeoClimateConfig> settings)
+    implements DensityFunction {
     public static final MapCodec<ClimateFunction> CODEC = RecordCodecBuilder.mapCodec(
         i -> i.group(
                 DensityFunction.CODEC.fieldOf("temperature").forGetter(ClimateFunction::temperature),
                 DensityFunction.CODEC.fieldOf("wobble_x").forGetter(ClimateFunction::wobbleX),
-                DensityFunction.CODEC.fieldOf("wobble_z").forGetter(ClimateFunction::wobbleZ)
+                DensityFunction.CODEC.fieldOf("wobble_z").forGetter(ClimateFunction::wobbleZ),
+                GeoClimateConfig.CODEC.optionalFieldOf("settings").forGetter(ClimateFunction::settings)
             )
             .apply(i, ClimateFunction::new)
     );
+
+    public ClimateFunction withSettings(GeoClimateConfig settings) {
+        return new ClimateFunction(this.temperature, this.wobbleX, this.wobbleZ, Optional.of(settings));
+    }
 
     @Override
     public DensitySampler compileSampler(DensityFunction.CompileContext context) {
         long seed = context.createRandom(GeoClimate.id("climate")).nextLong();
         return new Sampler(
-            new ClimateMap(seed, GeoClimateConfig.get()),
+            new ClimateMap(seed, this.settings.orElseGet(GeoClimateConfig::get)),
             this.temperature.compileSampler(context),
             this.wobbleX.compileSampler(context),
             this.wobbleZ.compileSampler(context)
@@ -47,7 +56,7 @@ public record ClimateFunction(DensityFunction temperature, DensityFunction wobbl
         DensityFunction wobbleZ = rule.rewrite(this.wobbleZ);
         return temperature == this.temperature && wobbleX == this.wobbleX && wobbleZ == this.wobbleZ
             ? this
-            : new ClimateFunction(temperature, wobbleX, wobbleZ);
+            : new ClimateFunction(temperature, wobbleX, wobbleZ, this.settings);
     }
 
     @Override
