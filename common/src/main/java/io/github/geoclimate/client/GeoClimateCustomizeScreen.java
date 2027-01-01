@@ -61,6 +61,8 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
     private final OptionInstance<Integer> borderWobble;
     private final OptionInstance<Integer> transition;
     private final OptionInstance<Integer> variation;
+    private final OptionInstance<String> frozenOceans;
+    private final OptionInstance<Integer> seaIceReach;
 
     public GeoClimateCustomizeScreen(Screen parent, GeoClimateConfig initial, Consumer<GeoClimateConfig> onDone) {
         super(parent, Minecraft.getInstance().options, Component.translatable(KEY + "title"));
@@ -110,6 +112,10 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
         this.variation = stepped("variation", 0, 100, 5, (int) Math.round(c.localTemperatureVariation * 100),
             v -> Component.literal(v + "%"),
             v -> Component.translatable(KEY + "variation.tooltip", Math.round(DEFAULTS.localTemperatureVariation * 100) + "%"));
+        this.frozenOceans = choice("frozen_oceans", GeoClimateConfig.FROZEN_OCEAN_MODES, c.frozenOceans,
+            v -> Component.translatable(KEY + "frozen_oceans." + v + ".tooltip"));
+        this.seaIceReach = stepped("sea_ice_reach", 0, 1024, 16, c.seaIceReach, GeoClimateCustomizeScreen::blocksLabel,
+            v -> Component.translatable(KEY + "sea_ice_reach.tooltip", blocks(DEFAULTS.seaIceReach)));
     }
 
     @Override
@@ -129,6 +135,7 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
         this.list.addSmall(this.cool, this.snowy);
         this.list.addSmall(this.extremeSeparation, this.variation);
         this.list.addSmall(this.borderWobble, this.transition);
+        this.list.addSmall(this.frozenOceans, this.seaIceReach);
     }
 
     @Override
@@ -184,6 +191,8 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
         c.climateBorderWobble = this.borderWobble.get();
         c.climateTransitionWidth = this.transition.get();
         c.localTemperatureVariation = this.variation.get() / 100.0;
+        c.frozenOceans = this.frozenOceans.get();
+        c.seaIceReach = this.seaIceReach.get();
         return c.sanitized();
     }
 

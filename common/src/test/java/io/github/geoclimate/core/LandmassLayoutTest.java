@@ -228,4 +228,15 @@ class LandmassLayoutTest {
         assertNotEquals(-1, count);
         return count;
     }
+
+    /** The climate generator recovers the distance to the coast from continentalness. */
+    @Test
+    void coastDistanceRoundTrips() {
+        for (double d = -3; d >= -3000; d *= 1.5) {
+            double back = LandmassLayout.coastDistanceFromContinentalness(LandmassLayout.toContinentalness(d));
+            assertEquals(d, back, Math.max(0.5, Math.abs(d) * 0.001), "distance " + d);
+        }
+        assertEquals(0.0, LandmassLayout.coastDistanceFromContinentalness(LandmassLayout.toContinentalness(150.0)));
+        assertTrue(LandmassLayout.coastDistanceFromContinentalness(-1.12) < -3000, "mushroom fields count as far out to sea");
+    }
 }

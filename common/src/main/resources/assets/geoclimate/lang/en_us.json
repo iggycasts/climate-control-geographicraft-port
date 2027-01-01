@@ -62,5 +62,14 @@
   "geoclimate.customize.transition": "Border Blending",
   "geoclimate.customize.transition.tooltip": "Distance over which one climate fades into the next. Small values give sharp borders.\nDefault: %1$s blocks",
   "geoclimate.customize.variation": "Variety Within Zones",
-  "geoclimate.customize.variation.tooltip": "How much the climate varies inside one zone, such as a hot zone holding both savanna and desert. 0%% makes each zone uniform.\nDefault: %1$s"
+  "geoclimate.customize.variation.tooltip": "How much the climate varies inside one zone, such as a hot zone holding both savanna and desert. 0%% makes each zone uniform.\nDefault: %1$s",
+  "geoclimate.customize.frozen_oceans": "Frozen Oceans",
+  "geoclimate.customize.frozen_oceans.none": "None",
+  "geoclimate.customize.frozen_oceans.coastal": "Near Coasts",
+  "geoclimate.customize.frozen_oceans.full": "Everywhere",
+  "geoclimate.customize.frozen_oceans.none.tooltip": "None: seas in snowy climates stay just above freezing (cold ocean). Only a thin fringe of ice forms against snowy shores.\nDefault: Near Coasts",
+  "geoclimate.customize.frozen_oceans.coastal.tooltip": "Near Coasts: seas in snowy climates freeze only close to land (see Sea Ice Reach), leaving open water between snowy islands.\nDefault: Near Coasts",
+  "geoclimate.customize.frozen_oceans.full.tooltip": "Everywhere: every sea in a snowy climate freezes over, which can make ice sheets thousands of blocks across.\nDefault: Near Coasts",
+  "geoclimate.customize.sea_ice_reach": "Sea Ice Reach",
+  "geoclimate.customize.sea_ice_reach.tooltip": "How far from land sea ice reaches in snowy climates (Near Coasts only). Beyond it, ice fades out over 64 blocks into open cold sea.\nDefault: %1$s blocks"
 }

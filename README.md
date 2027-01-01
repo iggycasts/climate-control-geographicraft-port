@@ -74,6 +74,8 @@ original's smallest size).
 | `climateBorderWobble` | 320 | How far zone and band borders wander from straight lines. |
 | `climateTransitionWidth` | 128 | Distance over which temperature blends between zones. |
 | `localTemperatureVariation` | 0.9 | 0–1: variety inside a zone (a hot zone has savanna and desert). |
+| `frozenOceans` | `coastal` | Which seas in snowy climates freeze: `none` (cold but open), `coastal` (only near land) or `full` (all of them; this can make ice sheets thousands of blocks wide). The original's `frozenIcecaps` was none or full. |
+| `seaIceReach` | 256 | With `coastal`, how far from land sea ice reaches. |
 | `largeContinentFrequency` | 40 | Large continents (about 16000 × 8000), per thousand grid cells. |
 | `mediumContinentFrequency` | 100 | Medium continents (about 8000 × 4000). |
 | `smallContinentFrequency` | 60 | Small continents (about 4000 × 2000). |

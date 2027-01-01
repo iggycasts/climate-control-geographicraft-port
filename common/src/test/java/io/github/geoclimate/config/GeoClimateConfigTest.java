@@ -95,4 +95,13 @@ class GeoClimateConfigTest {
         GeoClimateConfig loaded = GeoClimateConfig.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, saved).getOrThrow();
         assertEquals(original, loaded);
     }
+
+    @Test
+    void frozenOceansDefaultsAndValidation() {
+        GeoClimateConfig defaults = GeoClimateConfig.fromJson(JsonParser.parseString("{}")).sanitized();
+        assertEquals("coastal", defaults.frozenOceans);
+        assertEquals(256, defaults.seaIceReach);
+        assertEquals("full", GeoClimateConfig.fromJson(JsonParser.parseString("{\"frozenOceans\": \" FULL \"}")).sanitized().frozenOceans);
+        assertEquals("coastal", GeoClimateConfig.fromJson(JsonParser.parseString("{\"frozenOceans\": \"glacial\"}")).sanitized().frozenOceans);
+    }
 }

@@ -197,4 +197,63 @@ class ClimateMapTest {
             assertTrue(closest >= minGap, "frozen and hot temperatures only " + closest + " blocks apart (extreme=" + extreme + ")");
         }
     }
+
+    private static ClimateMap frozen(String mode, int reach) {
+        GeoClimateConfig config = defaults();
+        config.frozenOceans = mode;
+        config.seaIceReach = reach;
+        return new ClimateMap(1L, config);
+    }
+
+    private static final float SNOWY = -0.8F;
+
+    @Test
+    void landIsNeverChangedByFrozenOceans() {
+        for (String mode : new String[] {"none", "coastal", "full"}) {
+            ClimateMap map = frozen(mode, 256);
+            assertEquals(SNOWY, map.seaTemperature(SNOWY, 0.0));
+            assertEquals(SNOWY, map.seaTemperature(SNOWY, 500.0));
+        }
+    }
+
+    @Test
+    void fullFreezesEverySnowySea() {
+        assertEquals(SNOWY, frozen("full", 256).seaTemperature(SNOWY, -3000.0));
+    }
+
+    /** Vanilla's frozen ocean band ends at -0.45; an open sea must sit above it. */
+    @Test
+    void noneKeepsOpenSeaAboveFreezing() {
+        ClimateMap map = frozen("none", 256);
+        assertTrue(map.seaTemperature(SNOWY, -100.0) > -0.45F);
+        assertTrue(map.seaTemperature(SNOWY, -3000.0) > -0.45F);
+    }
+
+    @Test
+    void coastalFreezesOnlyWithinReach() {
+        ClimateMap map = frozen("coastal", 256);
+        assertEquals(SNOWY, map.seaTemperature(SNOWY, -200.0), "inside the reach stays frozen");
+        assertTrue(map.seaTemperature(SNOWY, -256.0 - 64.0) > -0.45F, "past the reach and fade is open sea");
+        assertTrue(map.seaTemperature(SNOWY, -2000.0) > -0.45F);
+    }
+
+    /** Warm seas are untouched; only temperatures below the open-sea floor are raised. */
+    @Test
+    void warmSeasAreUnchanged() {
+        assertEquals(0.3F, frozen("none", 0).seaTemperature(0.3F, -2000.0));
+    }
+
+    /** Sea ice fades out smoothly: no large step between positions 4 blocks apart. */
+    @Test
+    void seaIceFadesWithoutSteps() {
+        ClimateMap map = frozen("coastal", 256);
+        float previous = map.seaTemperature(SNOWY, -0.0001);
+        float worst = 0;
+        for (double d = -4; d >= -1000; d -= 4) {
+            float t = map.seaTemperature(SNOWY, d);
+            worst = Math.max(worst, Math.abs(t - previous));
+            previous = t;
+        }
+        assertTrue(worst < 0.05F, "largest step: " + worst);
+    }
 }

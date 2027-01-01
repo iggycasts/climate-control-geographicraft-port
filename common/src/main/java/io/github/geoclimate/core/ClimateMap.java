@@ -32,6 +32,8 @@ public final class ClimateMap {
     private final double transition;
     private final boolean separateExtremes;
     private final double variation;
+    private final String frozenOceans;
+    private final double seaIceReach;
 
     public ClimateMap(long seed, GeoClimateConfig config) {
         this.seed = seed;
@@ -53,6 +55,8 @@ public final class ClimateMap {
             : config.climateTransitionWidth;
         this.separateExtremes = config.extremeClimateSeparation;
         this.variation = config.localTemperatureVariation;
+        this.frozenOceans = config.frozenOceans;
+        this.seaIceReach = config.seaIceReach;
     }
 
     public boolean banded() {
@@ -71,6 +75,30 @@ public final class ClimateMap {
         double wx = x + this.wobble * wobbleX;
         double wz = z + this.wobble * wobbleZ;
         return this.banded() ? this.bandTemperature(wz, t) : this.zoneTemperature(wx, wz, t);
+    }
+
+    /**
+     * Just above vanilla's frozen band (-0.45), so a sea held here is cold ocean, not frozen.
+     */
+    static final float UNFROZEN_SEA = -0.44F;
+    /** Distance over which sea ice fades out beyond its reach, so there is no step. */
+    static final double SEA_ICE_FADE = 64.0;
+
+    /**
+     * Keeps seas from freezing far from land. Vanilla picks ocean biomes by temperature
+     * alone, and a snowy climate is always below freezing, so without this every sea in a
+     * snowy zone becomes one solid ice sheet. Land is never changed.
+     *
+     * @param coastDistance signed distance to the nearest coast: negative at sea
+     */
+    public float seaTemperature(float temperature, double coastDistance) {
+        if (coastDistance >= 0.0 || temperature >= UNFROZEN_SEA || "full".equals(this.frozenOceans)) {
+            return temperature;
+        }
+        double allowed = "coastal".equals(this.frozenOceans) ? this.seaIceReach : 0.0;
+        double t = Math.clamp((-coastDistance - allowed) / SEA_ICE_FADE, 0.0, 1.0);
+        double thaw = t * t * (3.0 - 2.0 * t);
+        return (float) (temperature + (UNFROZEN_SEA - temperature) * thaw);
     }
 
     /** The climate at a position, ignoring border blending. Used by tests and the preview tool. */

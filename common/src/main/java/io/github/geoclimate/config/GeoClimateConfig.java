@@ -50,6 +50,8 @@ public final class GeoClimateConfig {
         config -> new Dynamic<>(JsonOps.INSTANCE, GSON.toJsonTree(config))
     );
     static final String NO_SPAWN_LANDMASS = "none";
+    static final String DEFAULT_FROZEN_OCEANS = "coastal";
+    public static final java.util.List<String> FROZEN_OCEAN_MODES = java.util.List.of("none", "coastal", "full");
 
     // ---- Climate zones ----
     /** Width of latitude climate bands along Z. 0 or less uses climate zones instead. */
@@ -73,6 +75,14 @@ public final class GeoClimateConfig {
     public int climateTransitionWidth = 128;
     /** 0..1: how much vanilla temperature noise varies the climate inside a zone. */
     public double localTemperatureVariation = 0.9;
+    /**
+     * Which seas in cold climates may freeze: {@code none} (seas stay just above freezing),
+     * {@code coastal} (only within {@link #seaIceReach} of land) or {@code full} (every sea in
+     * a snowy climate). The original mod's frozenIcecaps was the choice between none and full.
+     */
+    public String frozenOceans = DEFAULT_FROZEN_OCEANS;
+    /** With coastal frozen oceans, how far from land sea ice reaches. */
+    public int seaIceReach = 256;
 
     // ---- Oceans and land ----
     /** Landmasses per thousand grid cells; each category's cell is its own length. */
@@ -204,6 +214,13 @@ public final class GeoClimateConfig {
             spawn = DEFAULT_SPAWN_LANDMASS;
         }
         c.spawnLandmass = spawn;
+        String frozen = c.frozenOceans == null ? "" : c.frozenOceans.trim().toLowerCase(Locale.ROOT);
+        if (!FROZEN_OCEAN_MODES.contains(frozen)) {
+            LOGGER.warn("Unknown frozenOceans \"{}\"; use none, coastal or full. Using {}.", c.frozenOceans, DEFAULT_FROZEN_OCEANS);
+            frozen = DEFAULT_FROZEN_OCEANS;
+        }
+        c.frozenOceans = frozen;
+        c.seaIceReach = Math.clamp(c.seaIceReach, 0, 4096);
         return c;
     }
 }

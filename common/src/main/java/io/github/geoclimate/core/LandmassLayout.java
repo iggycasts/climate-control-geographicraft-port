@@ -228,6 +228,20 @@ public final class LandmassLayout {
         return length / r - length;
     }
 
+    /**
+     * The inverse of {@link #toContinentalness} for sea: the distance out to sea (negative,
+     * in blocks) that this layout gives the continentalness {@code c}. Land (and the
+     * coastline itself) gives 0 or more; the deepest ocean and mushroom fields come out as
+     * far out to sea.
+     */
+    public static double coastDistanceFromContinentalness(double c) {
+        if (c >= COAST) {
+            return 0.0;
+        }
+        double fraction = Math.min((COAST - c) / 0.84, 0.999999);
+        return OCEAN_SCALE * Math.log(1.0 - fraction);
+    }
+
     static float toContinentalness(double coastDistance) {
         if (coastDistance >= 0.0) {
             return (float) (COAST + 0.9 * (1.0 - Math.exp(-coastDistance / INLAND_SCALE)));
