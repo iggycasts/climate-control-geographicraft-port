@@ -1,6 +1,6 @@
 # GeoClimate
 
-Continents, oceans and climate zones you can configure, for Minecraft 26.4.1 on
+Continents, oceans and climate zones you can configure, for Minecraft 1.21.1 on
 **Fabric** and **NeoForge**. An unofficial successor to
 [Climate Control / Geographicraft](https://github.com/Zeno410/Geographicraft)
 by Zeno410, rewritten for the noise-based world generator Minecraft has used
@@ -117,7 +117,7 @@ Mods and data packs that replace the whole overworld (they ship their own
 so in vanilla they would silently replace GeoClimate. In a world created as
 GeoClimate, GeoClimate combines with them instead: their terrain shaping,
 biomes and surface, with GeoClimate's continents and climate. This is tested
-with Terralith 3.0.0 on Fabric and NeoForge. `/geoclimate info` shows whether
+with Terralith 3.0.0 for Minecraft 26.4.1; not yet tested with Terralith on 1.21.1. `/geoclimate info` shows whether
 it's active.
 
 Terralith switches some special terrain (arches, craters, calderas, spikes,
@@ -155,7 +155,7 @@ version.
 
 ## Building
 
-Needs JDK 25.
+Needs JDK 21 (Minecraft 1.21.1) and JDK 25 (to run Gradle).
 
 ```bash
 ./gradlew build

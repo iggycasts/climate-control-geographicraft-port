@@ -69,7 +69,7 @@ public final class DataPackOverworld {
         MappedRegistry<LevelStem> withoutOverworld = new MappedRegistry<>(Registries.LEVEL_STEM, Lifecycle.stable());
         for (ResourceKey<LevelStem> key : dataPackDimensions.registryKeySet()) {
             if (!key.equals(LevelStem.OVERWORLD)) {
-                withoutOverworld.register(key, dataPackDimensions.getValueOrThrow(key), dataPackDimensions.registrationInfo(key).orElse(RegistrationInfo.BUILT_IN));
+                withoutOverworld.register(key, dataPackDimensions.getOptional(key).orElseThrow(), dataPackDimensions.registrationInfo(key).orElse(RegistrationInfo.BUILT_IN));
             }
         }
         return Optional.of(new Result(new WorldDimensions(dimensions), withoutOverworld.freeze()));

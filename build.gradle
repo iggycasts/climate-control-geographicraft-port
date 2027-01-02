@@ -1,6 +1,6 @@
 plugins {
     id 'net.neoforged.moddev' version "${moddev_version}" apply false
-    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
 }
 
 subprojects {
@@ -29,7 +29,7 @@ subprojects {
     // Values substituted into fabric.mod.json / neoforge.mods.toml
     def expandProps = [
         mod_id: mod_id, mod_name: mod_name, version: project.version, mod_license: mod_license,
-        minecraft_version_range: minecraft_version_range, fabric_minecraft_version_range: fabric_minecraft_version_range, fabric_loader_version: fabric_loader_version,
+        minecraft_version_range: minecraft_version_range, fabric_minecraft_version_range: fabric_minecraft_version_range, fabric_loader_version: fabric_loader_version, java_version: java_version,
         neoforge_version_range: neoforge_version_range
     ]
     tasks.withType(ProcessResources).configureEach {

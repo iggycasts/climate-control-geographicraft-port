@@ -26,12 +26,8 @@ dependencies {
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-    // Libraries Minecraft ships, which the vanilla compile classpath does not carry into tests.
-    testImplementation 'com.google.code.gson:gson:2.15.0'
-    testRuntimeOnly 'org.slf4j:slf4j-api:2.0.20'
-    testImplementation 'com.mojang:datafixerupper:11.0.22'
-    testRuntimeOnly 'com.google.guava:guava:33.8.0-jre'
-    testRuntimeOnly 'it.unimi.dsi:fastutil:8.5.19'
+    // Minecraft's own libraries (Gson, DataFixerUpper, ...) reach the tests through
+    // addModdingDependenciesTo(sourceSets.test) above.
 }
 
 test { useJUnitPlatform() }
@@ -50,24 +46,34 @@ tasks.register('generateWorldgenData') {
     description = 'Derives GeoClimate noise settings and terrain functions from vanilla data.'
     def classpath = configurations.compileClasspath
     inputs.files(classpath).withNormalizer(ClasspathNormalizer)
+    inputs.property('neoform', neoform_version)
+    dependsOn('createMinecraftArtifacts')
     outputs.dir(generatedWorldgen)
     doLast {
-        def jar = classpath.files.find { it.name ==~ /vanilla-.*\.jar/ && !it.name.contains('sources') }
-        if (jar == null) throw new GradleException('Vanilla Minecraft jar not found on the compile classpath')
+        // The worldgen data may be in any of the vanilla jars (1.21.1 keeps it in a separate resources jar).
+        def artifacts = project.layout.buildDirectory.dir('moddev/artifacts').get().asFile.listFiles() ?: [] as File[]
+        def jars = (classpath.files + artifacts.toList()).findAll {
+            it.name ==~ /vanilla-.*\.jar/ && !it.name.endsWith('-sources.jar') && it.name.contains(neoform_version)
+        }.unique()
+        if (jars.isEmpty()) throw new GradleException('Vanilla Minecraft jar not found on the compile classpath')
+        def jar = jars.first()
 
         def prefix = 'data/minecraft/worldgen/density_function/'
         def functions = [:]
         String noiseSettings = null
-        new java.util.zip.ZipFile(jar).withCloseable { zip ->
-            zip.entries().each { e ->
-                if (e.name.startsWith(prefix) && e.name.endsWith('.json')) {
-                    functions['minecraft:' + e.name.substring(prefix.length(), e.name.length() - 5)] = zip.getInputStream(e).getText('UTF-8')
-                } else if (e.name == 'data/minecraft/worldgen/noise_settings/overworld.json') {
-                    noiseSettings = zip.getInputStream(e).getText('UTF-8')
+        jars.each { candidate ->
+            new java.util.zip.ZipFile(candidate).withCloseable { zip ->
+                zip.entries().each { e ->
+                    if (e.name.startsWith(prefix) && e.name.endsWith('.json')) {
+                        functions['minecraft:' + e.name.substring(prefix.length(), e.name.length() - 5)] = zip.getInputStream(e).getText('UTF-8')
+                    } else if (e.name == 'data/minecraft/worldgen/noise_settings/overworld.json') {
+                        noiseSettings = zip.getInputStream(e).getText('UTF-8')
+                        jar = candidate
+                    }
                 }
             }
         }
-        if (noiseSettings == null) throw new GradleException('overworld noise settings not found in ' + jar.name)
+        if (noiseSettings == null) throw new GradleException('overworld noise settings not found in ' + jars*.name)
 
         // Functions replaced by GeoClimate, then everything in overworld/ that depends on them.
         def replaced = ['minecraft:overworld/continents', 'minecraft:overworld/temperature'] as Set
@@ -97,7 +103,12 @@ tasks.register('generateWorldgenData') {
         }
         def settings = new File(out, 'data/geoclimate/worldgen/noise_settings/overworld.json')
         settings.parentFile.mkdirs()
-        settings.setText(redirect(noiseSettings), 'UTF-8')
+        // The router must read GeoClimate's functions even where vanilla writes them inline
+        // (1.21.1's temperature is an inline noise, not a reference).
+        def settingsJson = new groovy.json.JsonSlurper().parseText(redirect(noiseSettings))
+        settingsJson.noise_router.continents = 'geoclimate:overworld/continents'
+        settingsJson.noise_router.temperature = 'geoclimate:overworld/temperature'
+        settings.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(settingsJson)), 'UTF-8')
         logger.lifecycle("GeoClimate: derived ${affected.size() - replaced.size()} density functions and overworld noise settings from ${jar.name}")
     }
 }

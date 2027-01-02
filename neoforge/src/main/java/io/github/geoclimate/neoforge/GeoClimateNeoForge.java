@@ -3,7 +3,7 @@ package io.github.geoclimate.neoforge;
 import com.mojang.serialization.MapCodec;
 import io.github.geoclimate.GeoClimate;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
+import net.minecraft.world.level.levelgen.DensityFunction;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;

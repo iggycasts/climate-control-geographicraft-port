@@ -9,8 +9,8 @@ import io.github.geoclimate.worldgen.LandmassFunction;
 import java.nio.file.Path;
 import java.util.function.BiConsumer;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.levelgen.DensityFunction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,8 +21,8 @@ public final class GeoClimate {
 
     private GeoClimate() {}
 
-    public static Identifier id(String path) {
-        return Identifier.fromNamespaceAndPath(MOD_ID, path);
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
     }
 
     public static void init(Path configDir) {
@@ -32,8 +32,8 @@ public final class GeoClimate {
 
     /** Hands each density function type to the loader's registration mechanism. */
     public static void registerDensityFunctionTypes(BiConsumer<String, MapCodec<? extends DensityFunction>> register) {
-        register.accept("landmasses", LandmassFunction.CODEC);
-        register.accept("climate", ClimateFunction.CODEC);
+        register.accept("landmasses", LandmassFunction.MAP_CODEC);
+        register.accept("climate", ClimateFunction.MAP_CODEC);
     }
 
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {

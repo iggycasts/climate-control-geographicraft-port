@@ -8,10 +8,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import javax.imageio.ImageIO;
-import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.IntegerArgument;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.network.chat.Component;
@@ -19,9 +18,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Climate;
-import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 
@@ -39,12 +36,12 @@ public final class MapCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
             Commands.literal(GeoClimate.MOD_ID)
-                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("info").executes(c -> info(c.getSource())))
                 .then(Commands.literal("map")
                     .executes(c -> start(c.getSource(), 8192))
-                    .then(Commands.argument("radius", IntegerArgument.integer(512, 65536))
-                        .executes(c -> start(c.getSource(), IntegerArgument.getInteger(c, "radius")))))
+                    .then(Commands.argument("radius", IntegerArgumentType.integer(512, 65536))
+                        .executes(c -> start(c.getSource(), IntegerArgumentType.getInteger(c, "radius")))))
         );
     }
 
@@ -57,15 +54,15 @@ public final class MapCommand {
         String origin = "";
         if (generator instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator noise) {
             var holder = noise.generatorSettings();
-            settingsName = holder.unwrapKey().map(k -> k.identifier().toString()).orElse("built for this world");
+            settingsName = holder.unwrapKey().map(k -> k.location().toString()).orElse("built for this world");
             geoclimate = io.github.geoclimate.worldgen.WorldSettings.isGeoClimate(holder.value());
             origin = io.github.geoclimate.worldgen.WorldSettings.find(holder.value()).isPresent()
                 ? "settings saved in this world" : "settings from config/geoclimate.json";
         }
         String biomes = generator.getBiomeSource().getClass().getSimpleName();
         String message = geoclimate
-            ? "GeoClimate is generating " + level.dimension().identifier() + " (noise settings " + settingsName + ", " + origin + ", biome source " + biomes + ")."
-            : "GeoClimate is NOT generating " + level.dimension().identifier() + ": it uses noise settings " + settingsName + " (biome source " + biomes + ").";
+            ? "GeoClimate is generating " + level.dimension().location() + " (noise settings " + settingsName + ", " + origin + ", biome source " + biomes + ")."
+            : "GeoClimate is NOT generating " + level.dimension().location() + ": it uses noise settings " + settingsName + " (biome source " + biomes + ").";
         GeoClimate.LOGGER.info(message);
         source.sendSuccess(() -> Component.literal(message), false);
         return geoclimate ? 1 : 0;
@@ -78,8 +75,8 @@ public final class MapCommand {
         int centerX = (int) Math.floor(position.x);
         int centerZ = (int) Math.floor(position.z);
         RandomState randomState = level.getChunkSource().randomState();
-        NoiseBiomeResolver biomes = level.getChunkSource().getGenerator().getBiomeSource().createUncachedResolver(randomState);
-        Climate.Sampler climate = randomState.createClimateSampler(SamplerContext.EMPTY_UNCACHED);
+        net.minecraft.world.level.biome.BiomeSource biomes = level.getChunkSource().getGenerator().getBiomeSource();
+        Climate.Sampler climate = randomState.sampler();
         Path file = server.getWorldPath(LevelResource.ROOT)
             .resolve("geoclimate-map_" + centerX + "_" + centerZ + "_r" + radius + ".png");
         source.sendSuccess(() -> Component.literal("Rendering a " + (2 * radius) + "-block map..."), false);
@@ -97,7 +94,7 @@ public final class MapCommand {
         return 1;
     }
 
-    static void render(NoiseBiomeResolver biomes, Climate.Sampler climate, int centerX, int centerZ, int radius, Path file) throws IOException {
+    static void render(net.minecraft.world.level.biome.BiomeSource biomes, Climate.Sampler climate, int centerX, int centerZ, int radius, Path file) throws IOException {
         BufferedImage image = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_RGB);
         double step = 2.0 * radius / SIZE;
         // Above any terrain, so the biome lookup returns surface biomes rather than cave ones.
@@ -106,7 +103,7 @@ public final class MapCommand {
             int quartX = QuartPos.fromBlock((int) Math.floor(centerX - radius + px * step));
             for (int pz = 0; pz < SIZE; pz++) {
                 int quartZ = QuartPos.fromBlock((int) Math.floor(centerZ - radius + pz * step));
-                Holder<Biome> biome = biomes.getNoiseBiome(quartX, quartY, quartZ);
+                Holder<Biome> biome = biomes.getNoiseBiome(quartX, quartY, quartZ, climate);
                 Climate.TargetPoint point = climate.sample(quartX, quartY, quartZ);
                 image.setRGB(px, pz, color(biome, point));
             }
@@ -121,7 +118,7 @@ public final class MapCommand {
     }
 
     private static int color(Holder<Biome> biome, Climate.TargetPoint point) {
-        String name = biome.unwrapKey().map(key -> key.identifier().getPath()).orElse("");
+        String name = biome.unwrapKey().map(key -> key.location().getPath()).orElse("");
         float temperature = Climate.unquantizeCoord(point.temperature());
         if (name.contains("mushroom")) return 0xC040C0;
         if (name.contains("frozen") && (name.contains("ocean") || name.contains("river"))) return 0xA0C8F0;

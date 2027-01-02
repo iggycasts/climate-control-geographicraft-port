@@ -30,8 +30,13 @@ jobs:
       - name: Check the release matches the mod version
         run: |
           version=$(grep '^mod_version=' gradle.properties | cut -d= -f2)
+          mc=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)
           title=$(gh release view "$TAG" --json name --jq .name)
-          if [ "${TAG#v}" != "$version" ] && [ "${title#v}" != "$version" ]; then
+          ok=false
+          for name in "${TAG#v}" "${title#v}"; do
+            if [ "$name" = "$version" ] || [ "$name" = "$version+$mc" ]; then ok=true; fi
+          done
+          if [ "$ok" != true ]; then
             echo "::error::Release $TAG (titled '$title') does not match mod_version=$version in gradle.properties"
             exit 1
           fi
@@ -39,7 +44,10 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 25
+          # 21 builds Minecraft 1.21.1; 25 (the last, so the default) runs Gradle.
+          java-version: |
+            21
+            25
 
       - uses: gradle/actions/setup-gradle@v6
 

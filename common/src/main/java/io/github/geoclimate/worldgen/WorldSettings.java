@@ -4,185 +4,174 @@ import io.github.geoclimate.config.GeoClimateConfig;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.DensityFunctions;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseRouter;
-import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
-import net.minecraft.world.level.levelgen.densityfunction.DensityFunctions;
-import net.minecraft.world.level.levelgen.densityfunction.DfRewriteRule;
 
 /**
- * Bakes a set of settings into a world's noise settings, so the world keeps them in its
- * own generator data instead of reading the config file.
- *
- * <p>The GeoClimate functions are reached through named references (offset, depth,
- * final_density, ...). Rewriting through a reference copies it inline only if something
- * beneath it changed, so the result inlines just the functions that lead to GeoClimate's
- * two functions and keeps every other reference as it was.
+ * Bakes settings into a world's noise settings, and combines GeoClimate with another
+ * overworld. In 1.21.1 the aquifer functions are part of the noise router, so rewriting
+ * the router covers them too. Named references are kept unless something beneath them
+ * changes (see {@link ReferenceVisitor}).
  */
 public final class WorldSettings {
+    private static final ResourceKey<DensityFunction> VANILLA_CONTINENTS =
+        ResourceKey.create(Registries.DENSITY_FUNCTION, ResourceLocation.withDefaultNamespace("overworld/continents"));
+    private static final ResourceKey<DensityFunction> VANILLA_TEMPERATURE =
+        ResourceKey.create(Registries.DENSITY_FUNCTION, ResourceLocation.withDefaultNamespace("overworld/temperature"));
+
     private WorldSettings() {}
+
+    private static boolean isOurs(DensityFunction function) {
+        return function instanceof LandmassFunction || function instanceof ClimateFunction;
+    }
+
+    /** Whether a GeoClimate function is anywhere beneath {@code function}, references included. */
+    private static boolean contains(DensityFunction function, Predicate<DensityFunction> test) {
+        boolean[] found = {false};
+        function.mapAll(f -> {
+            if (test.test(f)) found[0] = true;
+            return f;
+        });
+        return found[0];
+    }
+
+    /** Whether any of the given named references is beneath {@code function}. */
+    private static boolean referencesAny(DensityFunction function, ResourceKey<DensityFunction> a, ResourceKey<DensityFunction> b) {
+        boolean[] found = {false};
+        function.mapAll(new ReferenceVisitor() {
+            @Override
+            public DensityFunction visitReference(DensityFunctions.HolderHolder reference) {
+                if (reference.function().is(a) || reference.function().is(b)) found[0] = true;
+                return found[0] ? reference : null;
+            }
+
+            @Override
+            public DensityFunction apply(DensityFunction f) {
+                return f;
+            }
+        });
+        return found[0];
+    }
 
     public static NoiseGeneratorSettings apply(NoiseGeneratorSettings noise, GeoClimateConfig settings) {
         GeoClimateConfig frozen = settings.copy().sanitized();
-        Map<DensityFunction, DensityFunction> done = new IdentityHashMap<>();
-        DfRewriteRule rule = new DfRewriteRule() {
+        Map<Holder<DensityFunction>, Boolean> relevant = new IdentityHashMap<>();
+        ReferenceVisitor visitor = new ReferenceVisitor() {
             @Override
-            public DensityFunction rewrite(DensityFunction function) {
-                DensityFunction result = done.get(function);
-                if (result == null) {
-                    if (function instanceof LandmassFunction landmasses) {
-                        result = landmasses.withSettings(frozen);
-                    } else if (function instanceof ClimateFunction climate) {
-                        result = climate.withSettings(frozen);
-                    } else {
-                        result = function.rewriteChildren(this);
-                    }
-                    done.put(function, result);
-                }
-                return result;
+            public DensityFunction visitReference(DensityFunctions.HolderHolder reference) {
+                boolean changes = relevant.computeIfAbsent(reference.function(), h -> contains(h.value(), WorldSettings::isOurs));
+                return changes ? null : reference;
+            }
+
+            @Override
+            public DensityFunction apply(DensityFunction f) {
+                if (f instanceof LandmassFunction landmasses) return landmasses.withSettings(frozen);
+                if (f instanceof ClimateFunction climate) return climate.withSettings(frozen);
+                return f;
             }
         };
-        return rewriteAll(noise, rule, noise.spawnTarget());
+        return withRouter(noise, mapRouter(noise.noiseRouter(), f -> contains(f, WorldSettings::isOurs) ? f.mapAll(visitor) : f, null));
     }
 
     /**
-     * Another overworld's noise settings with its continentalness and temperature taken
-     * from GeoClimate: every reference to {@code minecraft:overworld/continents} or
-     * {@code minecraft:overworld/temperature}, however deep (terrain shape, erosion, biome
-     * inputs), is replaced by the given functions. Everything else stays as it was.
+     * Another overworld's noise settings with GeoClimate's continentalness and temperature:
+     * every reference to {@code minecraft:overworld/continents} or
+     * {@code minecraft:overworld/temperature} is replaced, and the router's temperature is
+     * GeoClimate's (vanilla 1.21.1 writes it inline, not as a reference).
      */
     public static NoiseGeneratorSettings redirect(NoiseGeneratorSettings noise, DensityFunction continents, DensityFunction temperature) {
-        Map<DensityFunction, DensityFunction> done = new IdentityHashMap<>();
-        DfRewriteRule rule = new DfRewriteRule() {
+        ReferenceVisitor visitor = new ReferenceVisitor() {
             @Override
-            public DensityFunction rewrite(DensityFunction function) {
-                DensityFunction result = done.get(function);
-                if (result == null) {
-                    if (function instanceof DensityFunctions.HolderHolder holder && holder.function().is(VANILLA_CONTINENTS)) {
-                        result = continents;
-                    } else if (function instanceof DensityFunctions.HolderHolder holder && holder.function().is(VANILLA_TEMPERATURE)) {
-                        result = temperature;
-                    } else {
-                        result = function.rewriteChildren(this);
-                    }
-                    done.put(function, result);
-                }
-                return result;
+            public DensityFunction visitReference(DensityFunctions.HolderHolder reference) {
+                if (reference.function().is(VANILLA_CONTINENTS)) return continents;
+                if (reference.function().is(VANILLA_TEMPERATURE)) return temperature;
+                return referencesAny(reference.function().value(), VANILLA_CONTINENTS, VANILLA_TEMPERATURE) ? null : reference;
+            }
+
+            @Override
+            public DensityFunction apply(DensityFunction f) {
+                return f;
             }
         };
-        return rewriteAll(noise, rule, redirectSpawnTargets(noise.spawnTarget(), continents, temperature));
-    }
-
-    /**
-     * Spawn targets name their functions by registry reference (the codec allows nothing else),
-     * so they can only be pointed at GeoClimate's registered functions, not at inline ones.
-     * That covers worlds combined with a data pack's overworld; a customized world's spawn
-     * search still uses its registered functions.
-     */
-    private static java.util.List<net.minecraft.world.level.levelgen.SpawnTargetPoint> redirectSpawnTargets(
-        java.util.List<net.minecraft.world.level.levelgen.SpawnTargetPoint> targets, DensityFunction continents, DensityFunction temperature
-    ) {
-        java.util.Optional<net.minecraft.core.Holder<DensityFunction>> ourContinents = reference(continents);
-        java.util.Optional<net.minecraft.core.Holder<DensityFunction>> ourTemperature = reference(temperature);
-        return targets.stream().map(target -> {
-            Map<net.minecraft.core.Holder<DensityFunction>, net.minecraft.world.level.biome.Climate.Parameter> parameters = new java.util.LinkedHashMap<>();
-            target.parameters().forEach((function, parameter) -> {
-                net.minecraft.core.Holder<DensityFunction> key = function;
-                if (function.is(VANILLA_CONTINENTS) && ourContinents.isPresent()) {
-                    key = ourContinents.get();
-                } else if (function.is(VANILLA_TEMPERATURE) && ourTemperature.isPresent()) {
-                    key = ourTemperature.get();
-                }
-                parameters.put(key, parameter);
-            });
-            return new net.minecraft.world.level.levelgen.SpawnTargetPoint(parameters);
-        }).toList();
-    }
-
-    private static java.util.Optional<net.minecraft.core.Holder<DensityFunction>> reference(DensityFunction function) {
-        return function instanceof DensityFunctions.HolderHolder holder && holder.function().unwrapKey().isPresent()
-            ? java.util.Optional.of(holder.function())
-            : java.util.Optional.empty();
-    }
-
-    private static final net.minecraft.resources.ResourceKey<DensityFunction> VANILLA_CONTINENTS = net.minecraft.resources.ResourceKey.create(
-        net.minecraft.core.registries.Registries.DENSITY_FUNCTION, net.minecraft.resources.Identifier.withDefaultNamespace("overworld/continents"));
-    private static final net.minecraft.resources.ResourceKey<DensityFunction> VANILLA_TEMPERATURE = net.minecraft.resources.ResourceKey.create(
-        net.minecraft.core.registries.Registries.DENSITY_FUNCTION, net.minecraft.resources.Identifier.withDefaultNamespace("overworld/temperature"));
-
-    /**
-     * Applies a rewrite to every density function in the settings: the noise router, and
-     * also the aquifer settings (which read surface level and depth, and so continentalness)
-     * and the debug functions. Rewriting only the router left water placed for a different
-     * land layout: oceans at sea level hanging over land, and walls of water.
-     */
-    private static NoiseGeneratorSettings rewriteAll(
-        NoiseGeneratorSettings noise, DfRewriteRule rule, java.util.List<net.minecraft.world.level.levelgen.SpawnTargetPoint> spawnTarget
-    ) {
-        NoiseRouter router = noise.noiseRouter().rewrite(rule);
-        var aquifers = noise.aquifers().map(config -> config.rewrite(rule));
-        var debug = new NoiseGeneratorSettings.DebugFunctions(
-            noise.debugFunctions().functions().stream()
-                .map(entry -> new NoiseGeneratorSettings.DebugFunctionEntry(entry.label(), rule.rewrite(entry.function())))
-                .toList()
+        NoiseRouter router = mapRouter(
+            noise.noiseRouter(),
+            f -> referencesAny(f, VANILLA_CONTINENTS, VANILLA_TEMPERATURE) || isReference(f) ? f.mapAll(visitor) : f,
+            temperature
         );
-        return new NoiseGeneratorSettings(
-            noise.noiseSettings(),
-            noise.defaultFluid(),
-            router,
-            noise.materialRule(),
-            spawnTarget,
-            noise.seaLevel(),
-            noise.disableMobGeneration(),
-            aquifers,
-            noise.useLegacyRandomSource(),
-            debug
-        );
+        return withRouter(noise, router);
+    }
+
+    private static boolean isReference(DensityFunction f) {
+        return f instanceof DensityFunctions.HolderHolder h && (h.function().is(VANILLA_CONTINENTS) || h.function().is(VANILLA_TEMPERATURE));
     }
 
     /** The settings baked into these noise settings, if any. */
     public static Optional<GeoClimateConfig> find(NoiseGeneratorSettings noise) {
         Optional<GeoClimateConfig>[] found = new Optional[] {Optional.empty()};
-        Map<DensityFunction, Boolean> seen = new IdentityHashMap<>();
-        DfRewriteRule visitor = new DfRewriteRule() {
-            @Override
-            public DensityFunction rewrite(DensityFunction function) {
-                if (found[0].isPresent() || seen.put(function, Boolean.TRUE) != null) {
-                    return function;
-                }
-                if (function instanceof LandmassFunction landmasses && landmasses.settings().isPresent()) {
-                    found[0] = landmasses.settings();
-                } else if (function instanceof ClimateFunction climate && climate.settings().isPresent()) {
-                    found[0] = climate.settings();
-                } else {
-                    function.rewriteChildren(this);
-                }
-                return function;
+        mapRouter(noise.noiseRouter(), f -> {
+            if (found[0].isEmpty()) {
+                f.mapAll(g -> {
+                    if (found[0].isEmpty() && g instanceof LandmassFunction l && l.settings().isPresent()) found[0] = l.settings();
+                    if (found[0].isEmpty() && g instanceof ClimateFunction c && c.settings().isPresent()) found[0] = c.settings();
+                    return g;
+                });
             }
-        };
-        noise.noiseRouter().rewrite(visitor);
+            return f;
+        }, null);
         return found[0].map(GeoClimateConfig::copy);
     }
 
     /** Whether these noise settings contain GeoClimate's functions at all. */
     public static boolean isGeoClimate(NoiseGeneratorSettings noise) {
         boolean[] found = {false};
-        Map<DensityFunction, Boolean> seen = new IdentityHashMap<>();
-        DfRewriteRule visitor = new DfRewriteRule() {
-            @Override
-            public DensityFunction rewrite(DensityFunction function) {
-                if (found[0] || seen.put(function, Boolean.TRUE) != null) {
-                    return function;
-                }
-                if (function instanceof LandmassFunction || function instanceof ClimateFunction) {
-                    found[0] = true;
-                } else {
-                    function.rewriteChildren(this);
-                }
-                return function;
-            }
-        };
-        noise.noiseRouter().rewrite(visitor);
+        mapRouter(noise.noiseRouter(), f -> {
+            if (!found[0] && contains(f, WorldSettings::isOurs)) found[0] = true;
+            return f;
+        }, null);
         return found[0];
+    }
+
+    private static NoiseRouter mapRouter(NoiseRouter r, UnaryOperator<DensityFunction> op, DensityFunction temperatureOverride) {
+        return new NoiseRouter(
+            op.apply(r.barrierNoise()),
+            op.apply(r.fluidLevelFloodednessNoise()),
+            op.apply(r.fluidLevelSpreadNoise()),
+            op.apply(r.lavaNoise()),
+            temperatureOverride != null ? temperatureOverride : op.apply(r.temperature()),
+            op.apply(r.vegetation()),
+            op.apply(r.continents()),
+            op.apply(r.erosion()),
+            op.apply(r.depth()),
+            op.apply(r.ridges()),
+            op.apply(r.initialDensityWithoutJaggedness()),
+            op.apply(r.finalDensity()),
+            op.apply(r.veinToggle()),
+            op.apply(r.veinRidged()),
+            op.apply(r.veinGap())
+        );
+    }
+
+    private static NoiseGeneratorSettings withRouter(NoiseGeneratorSettings noise, NoiseRouter router) {
+        return new NoiseGeneratorSettings(
+            noise.noiseSettings(),
+            noise.defaultBlock(),
+            noise.defaultFluid(),
+            router,
+            noise.surfaceRule(),
+            noise.spawnTarget(),
+            noise.seaLevel(),
+            noise.disableMobGeneration(),
+            noise.aquifersEnabled(),
+            noise.oreVeinsEnabled(),
+            noise.useLegacyRandomSource()
+        );
     }
 }

@@ -1,11 +1,12 @@
 {
-  "type": "minecraft:cache",
-  "input": {
+  "type": "minecraft:flat_cache",
+  "argument": {
     "type": "geoclimate:landmasses",
     "detail": {
-      "type": "minecraft:noise",
+      "type": "minecraft:shifted_noise",
       "noise": "minecraft:continentalness",
       "shift_x": "minecraft:shift_x",
+      "shift_y": 0.0,
       "shift_z": "minecraft:shift_z",
       "xz_scale": 0.25,
       "y_scale": 0.0
@@ -15,6 +16,7 @@
       "noise": "geoclimate:coast_roughness",
       "xz_scale": 1.0,
       "y_scale": 0.0
-    }
+    },
+    "seed_noise": "geoclimate:seed"
   }
 }

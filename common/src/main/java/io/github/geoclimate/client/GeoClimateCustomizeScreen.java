@@ -120,7 +120,7 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
 
     @Override
     protected void addOptions() {
-        this.list.addHeader(Component.translatable(KEY + "section.land"));
+        this.addHeader(Component.translatable(KEY + "section.land"));
         this.list.addSmall(this.spawnLandmass, this.landSize);
         this.list.addSmall(this.largeContinents, this.mediumContinents);
         this.list.addSmall(this.smallContinents, this.largeIslands);
@@ -128,7 +128,7 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
         this.list.addSmall(this.separateLandmasses, this.coastWobble);
         this.list.addSmall(this.spawnX, this.spawnZ);
 
-        this.list.addHeader(Component.translatable(KEY + "section.climate"));
+        this.addHeader(Component.translatable(KEY + "section.climate"));
         this.list.addSmall(this.climateLayout, this.zoneSize);
         this.list.addSmall(this.bandWidth, this.bandOffset);
         this.list.addSmall(this.hot, this.warm);
@@ -136,6 +136,11 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
         this.list.addSmall(this.extremeSeparation, this.variation);
         this.list.addSmall(this.borderWobble, this.transition);
         this.list.addSmall(this.frozenOceans, this.seaIceReach);
+    }
+
+    /** 1.21.1's options list has no section headers, so a full-width centred label stands in for one. */
+    private void addHeader(Component text) {
+        this.list.addSmall(new net.minecraft.client.gui.components.StringWidget(310, 20, text, this.font).alignCenter(), null);
     }
 
     @Override
@@ -150,7 +155,7 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
     /** Escape and Cancel leave the world's settings unchanged. */
     @Override
     public void onClose() {
-        this.minecraft.gui.setScreen(this.lastScreen);
+        this.minecraft.setScreen(this.lastScreen);
     }
 
     private void done() {
@@ -158,11 +163,11 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
             this.list.applyUnsavedChanges();
         }
         this.onDone.accept(this.read());
-        this.minecraft.gui.setScreen(this.lastScreen);
+        this.minecraft.setScreen(this.lastScreen);
     }
 
     private void resetToDefaults() {
-        this.minecraft.gui.setScreen(new GeoClimateCustomizeScreen(this.lastScreen, new GeoClimateConfig(), this.onDone));
+        this.minecraft.setScreen(new GeoClimateCustomizeScreen(this.lastScreen, new GeoClimateConfig(), this.onDone));
     }
 
     /** The settings as shown, on top of the starting values (so nothing is lost if a field has no control). */
@@ -203,9 +208,6 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
      * original's per-thousand value times 0.4), with the landmass's size in the tooltip.
      */
     private OptionInstance<Integer> frequency(String name, Category category, int value, int defaultValue) {
-        // The slider moves in whole percent; the stored value is the original's per-thousand number.
-        OptionInstance.SliderableValueSet<Integer> values = new OptionInstance.IntRange(0, 100)
-            .xmap(pct -> (int) Math.round(pct / (LandmassLayout.FREQUENCY_TO_CHANCE * 100)), freq -> (int) Math.round(LandmassLayout.landmassChance(freq) * 100), true);
         return new OptionInstance<>(
             KEY + name,
             v -> {
@@ -221,7 +223,11 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
                 ));
             },
             (caption, v) -> Options.genericValueLabel(caption, percent(LandmassLayout.landmassChance(v))),
-            values,
+            // The slider moves in whole percent; the stored value is the original's per-thousand number.
+            new OptionInstance.IntRange(0, 100).xmap(
+                pct -> (int) Math.round(pct / (LandmassLayout.FREQUENCY_TO_CHANCE * 100)),
+                freq -> (int) Math.round(LandmassLayout.landmassChance(freq) * 100)
+            ),
             Codec.INT,
             Math.clamp(value, 0, 250),
             v -> {}
@@ -238,13 +244,11 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
     }
 
     private static OptionInstance<Integer> stepped(String name, int min, int max, int step, int value, IntFunction<Component> label, IntFunction<Component> tooltip) {
-        OptionInstance.SliderableValueSet<Integer> values = new OptionInstance.IntRange(Math.floorDiv(min, step), Math.floorDiv(max, step))
-            .xmap(i -> i * step, v -> Math.round((float) v / step), true);
         return new OptionInstance<>(
             KEY + name,
             v -> Tooltip.create(tooltip.apply(v)),
             (caption, v) -> Options.genericValueLabel(caption, label.apply(v)),
-            values,
+            new OptionInstance.IntRange(Math.floorDiv(min, step), Math.floorDiv(max, step)).xmap(i -> i * step, v -> Math.round((float) v / step)),
             Codec.INT,
             Math.clamp(value, min, max),
             v -> {}
