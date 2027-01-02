@@ -71,5 +71,7 @@
   "geoclimate.customize.frozen_oceans.coastal.tooltip": "Near Coasts: seas in snowy climates freeze only close to land (see Sea Ice Reach), leaving open water between snowy islands.\nDefault: Near Coasts",
   "geoclimate.customize.frozen_oceans.full.tooltip": "Everywhere: every sea in a snowy climate freezes over, which can make ice sheets thousands of blocks across.\nDefault: Near Coasts",
   "geoclimate.customize.sea_ice_reach": "Sea Ice Reach",
-  "geoclimate.customize.sea_ice_reach.tooltip": "How far from land sea ice reaches in snowy climates (Near Coasts only). Beyond it, ice fades out over 64 blocks into open cold sea.\nDefault: %1$s blocks"
+  "geoclimate.customize.sea_ice_reach.tooltip": "How far from land sea ice reaches in snowy climates (Near Coasts only). Beyond it, ice fades out over 64 blocks into open cold sea.\nDefault: %1$s blocks",
+  "geoclimate.customize.use_geoclimate": "Use GeoClimate",
+  "geoclimate.customize.use_geoclimate.tooltip": "On: this Default world uses GeoClimate's continents and climates, with the settings below.\nOff: a plain vanilla world; the settings below are ignored.\nDefault: %1$s"
 }

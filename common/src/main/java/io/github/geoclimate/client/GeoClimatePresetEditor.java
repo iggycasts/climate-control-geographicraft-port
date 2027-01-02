@@ -2,6 +2,7 @@ package io.github.geoclimate.client;
 
 import io.github.geoclimate.GeoClimate;
 import io.github.geoclimate.config.GeoClimateConfig;
+import io.github.geoclimate.worldgen.DefaultWorlds;
 import io.github.geoclimate.worldgen.WorldSettings;
 import java.util.Optional;
 import net.minecraft.client.gui.screens.Screen;
@@ -22,15 +23,33 @@ import net.minecraft.world.level.levelgen.presets.WorldPreset;
  */
 public final class GeoClimatePresetEditor implements PresetEditor {
     public static final ResourceKey<WorldPreset> PRESET = ResourceKey.create(Registries.WORLD_PRESET, GeoClimate.id("geoclimate"));
-    public static final GeoClimatePresetEditor INSTANCE = new GeoClimatePresetEditor();
+    public static final GeoClimatePresetEditor INSTANCE = new GeoClimatePresetEditor(false);
+    /** For the Default world type: the same screen, plus a switch to leave this world vanilla. */
+    public static final GeoClimatePresetEditor DEFAULT_WORLD = new GeoClimatePresetEditor(true);
 
-    private GeoClimatePresetEditor() {}
+    private final boolean defaultWorld;
+
+    private GeoClimatePresetEditor(boolean defaultWorld) {
+        this.defaultWorld = defaultWorld;
+    }
 
     @Override
     public Screen createEditScreen(CreateWorldScreen parent, WorldCreationContext context) {
         // Reopening the editor shows what was chosen last time; otherwise the config file's values.
         GeoClimateConfig initial = currentSettings(context.selectedDimensions().overworld()).orElseGet(() -> GeoClimateConfig.get().copy());
-        return new GeoClimateCustomizeScreen(parent, initial, chosen -> parent.getUiState().updateDimensions(configurator(chosen)));
+        if (!this.defaultWorld) {
+            return new GeoClimateCustomizeScreen(parent, initial, null, (chosen, on) -> parent.getUiState().updateDimensions(configurator(chosen)));
+        }
+        var state = parent.getUiState();
+        boolean on = !DefaultWorldChoice.optedOut(state);
+        return new GeoClimateCustomizeScreen(parent, initial, on, (chosen, use) -> {
+            DefaultWorldChoice.set(state, use);
+            if (use) {
+                state.updateDimensions((registries, dimensions) -> configurator(chosen).apply(registries, DefaultWorlds.toGeoClimate(registries, dimensions)));
+            } else {
+                state.updateDimensions(DefaultWorlds::toVanilla);
+            }
+        });
     }
 
     private static Optional<GeoClimateConfig> currentSettings(ChunkGenerator overworld) {

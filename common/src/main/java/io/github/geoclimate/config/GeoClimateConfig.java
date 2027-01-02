@@ -73,6 +73,11 @@ public final class GeoClimateConfig {
     public int climateBorderWobble = 320;
     /** Width over which temperature blends from one zone to the next. */
     public int climateTransitionWidth = 128;
+    /**
+     * New worlds of the Default world type use GeoClimate (like the original, whose
+     * suppressInStandardWorlds was off by default). Existing worlds never change.
+     */
+    public boolean applyToDefaultWorlds = true;
     /** 0..1: how much vanilla temperature noise varies the climate inside a zone. */
     public double localTemperatureVariation = 0.9;
     /**

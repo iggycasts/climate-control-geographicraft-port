@@ -26,6 +26,8 @@ public abstract class WorldCreationUiStateMixin {
         Holder<WorldPreset> preset = ((WorldCreationUiState) (Object) this).getWorldType().preset();
         if (preset != null && preset.is(GeoClimatePresetEditor.PRESET)) {
             cir.setReturnValue(GeoClimatePresetEditor.INSTANCE);
+        } else if (preset != null && preset.is(net.minecraft.world.level.levelgen.presets.WorldPresets.NORMAL) && io.github.geoclimate.worldgen.DefaultWorlds.enabled()) {
+            cir.setReturnValue(GeoClimatePresetEditor.DEFAULT_WORLD);
         }
     }
 

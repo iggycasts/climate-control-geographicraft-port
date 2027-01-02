@@ -6,7 +6,7 @@ import io.github.geoclimate.core.LandmassLayout;
 import io.github.geoclimate.core.LandmassLayout.Category;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import java.util.function.IntFunction;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -31,7 +31,10 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
     private static final List<String> LAYOUTS = List.of("zones", "bands");
     private static final GeoClimateConfig DEFAULTS = new GeoClimateConfig();
 
-    private final Consumer<GeoClimateConfig> onDone;
+    private final BiConsumer<GeoClimateConfig, Boolean> onDone;
+    /** Only for the Default world type: whether this world uses GeoClimate at all. Null elsewhere. */
+    private final Boolean initialUse;
+    private final OptionInstance<Boolean> useGeoClimate;
     private final GeoClimateConfig base;
 
     // Land and oceans
@@ -64,9 +67,11 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
     private final OptionInstance<String> frozenOceans;
     private final OptionInstance<Integer> seaIceReach;
 
-    public GeoClimateCustomizeScreen(Screen parent, GeoClimateConfig initial, Consumer<GeoClimateConfig> onDone) {
+    public GeoClimateCustomizeScreen(Screen parent, GeoClimateConfig initial, Boolean useGeoClimate, BiConsumer<GeoClimateConfig, Boolean> onDone) {
         super(parent, Minecraft.getInstance().options, Component.translatable(KEY + "title"));
         this.onDone = onDone;
+        this.initialUse = useGeoClimate;
+        this.useGeoClimate = toggle("use_geoclimate", useGeoClimate == null || useGeoClimate, true);
         this.base = initial.copy().sanitized();
         GeoClimateConfig c = this.base;
 
@@ -121,6 +126,9 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
     @Override
     protected void addOptions() {
         this.list.addHeader(Component.translatable(KEY + "section.land"));
+        if (this.initialUse != null) {
+            this.list.addBig(this.useGeoClimate);
+        }
         this.list.addSmall(this.spawnLandmass, this.landSize);
         this.list.addSmall(this.largeContinents, this.mediumContinents);
         this.list.addSmall(this.smallContinents, this.largeIslands);
@@ -157,12 +165,12 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
         if (this.list != null) {
             this.list.applyUnsavedChanges();
         }
-        this.onDone.accept(this.read());
+        this.onDone.accept(this.read(), this.initialUse == null || this.useGeoClimate.get());
         this.minecraft.gui.setScreen(this.lastScreen);
     }
 
     private void resetToDefaults() {
-        this.minecraft.gui.setScreen(new GeoClimateCustomizeScreen(this.lastScreen, new GeoClimateConfig(), this.onDone));
+        this.minecraft.gui.setScreen(new GeoClimateCustomizeScreen(this.lastScreen, new GeoClimateConfig(), this.initialUse == null ? null : this.useGeoClimate.get(), this.onDone));
     }
 
     /** The settings as shown, on top of the starting values (so nothing is lost if a field has no control). */
