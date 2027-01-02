@@ -23,9 +23,9 @@ import net.minecraft.world.level.levelgen.NoiseRouter;
  */
 public final class WorldSettings {
     private static final ResourceKey<DensityFunction> VANILLA_CONTINENTS =
-        ResourceKey.create(Registries.DENSITY_FUNCTION, ResourceLocation.withDefaultNamespace("overworld/continents"));
+        ResourceKey.create(Registries.DENSITY_FUNCTION, new ResourceLocation("minecraft", "overworld/continents"));
     private static final ResourceKey<DensityFunction> VANILLA_TEMPERATURE =
-        ResourceKey.create(Registries.DENSITY_FUNCTION, ResourceLocation.withDefaultNamespace("overworld/temperature"));
+        ResourceKey.create(Registries.DENSITY_FUNCTION, new ResourceLocation("minecraft", "overworld/temperature"));
 
     private WorldSettings() {}
 

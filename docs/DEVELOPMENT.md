@@ -8,7 +8,8 @@ For maintainers. Players only need the [README](../README.md).
    `CHANGELOG.md`.
 2. On GitHub, open Releases → Draft a new release, create the tag `v` +
    the version on the branch being released, and publish. Use `v0.1.1` for
-   `main` (26.4.1) and `v0.1.1+1.21.1` for the `mc/1.21.1` branch, so each
+   `main` (26.4.1) `v0.1.1+1.21.1` for the `mc/1.21.1` branch and `v0.1.1+1.20.1` for
+   `mc/1.20.1`, so each
    Minecraft version gets its own release.
 3. The Release workflow builds both jars from that tag and attaches them to
    the release within a few minutes. It refuses to attach anything unless the

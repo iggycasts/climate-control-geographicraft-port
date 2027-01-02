@@ -7,7 +7,6 @@ import java.util.Map;
 import java.util.Optional;
 import net.minecraft.core.Holder;
 import net.minecraft.core.MappedRegistry;
-import net.minecraft.core.RegistrationInfo;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -46,8 +45,9 @@ public final class DataPackOverworld {
                 return Optional.empty();
             }
             NoiseGeneratorSettings repaired = WorldSettings.apply(geoclimate.generatorSettings().value(), custom.get());
-            Map<ResourceKey<LevelStem>, LevelStem> dimensions = new LinkedHashMap<>(saved.dimensions());
-            dimensions.put(LevelStem.OVERWORLD, new LevelStem(ours.type(), new NoiseBasedChunkGenerator(geoclimate.getBiomeSource(), Holder.direct(repaired))));
+            Registry<LevelStem> dimensions = WorldDimensions.withOverworld(
+                saved.dimensions(), ours.type(), new NoiseBasedChunkGenerator(geoclimate.getBiomeSource(), Holder.direct(repaired))
+            );
             return Optional.of(new Result(new WorldDimensions(dimensions), dataPackDimensions));
         }
         LevelStem replacement = ours;
@@ -64,12 +64,11 @@ public final class DataPackOverworld {
             GeoClimate.LOGGER.warn("A data pack replaces the overworld with a generator GeoClimate cannot combine with; keeping GeoClimate's own overworld");
         }
 
-        Map<ResourceKey<LevelStem>, LevelStem> dimensions = new LinkedHashMap<>(saved.dimensions());
-        dimensions.put(LevelStem.OVERWORLD, replacement);
+        Registry<LevelStem> dimensions = WorldDimensions.withOverworld(saved.dimensions(), replacement.type(), replacement.generator());
         MappedRegistry<LevelStem> withoutOverworld = new MappedRegistry<>(Registries.LEVEL_STEM, Lifecycle.stable());
         for (ResourceKey<LevelStem> key : dataPackDimensions.registryKeySet()) {
             if (!key.equals(LevelStem.OVERWORLD)) {
-                withoutOverworld.register(key, dataPackDimensions.getOptional(key).orElseThrow(), dataPackDimensions.registrationInfo(key).orElse(RegistrationInfo.BUILT_IN));
+                withoutOverworld.register(key, dataPackDimensions.getOptional(key).orElseThrow(), Lifecycle.stable());
             }
         }
         return Optional.of(new Result(new WorldDimensions(dimensions), withoutOverworld.freeze()));

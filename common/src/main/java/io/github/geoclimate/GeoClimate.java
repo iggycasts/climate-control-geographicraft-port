@@ -1,7 +1,7 @@
 package io.github.geoclimate;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 import io.github.geoclimate.command.MapCommand;
 import io.github.geoclimate.config.GeoClimateConfig;
 import io.github.geoclimate.worldgen.ClimateFunction;
@@ -22,7 +22,7 @@ public final class GeoClimate {
     private GeoClimate() {}
 
     public static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
+        return new ResourceLocation(MOD_ID, path);
     }
 
     public static void init(Path configDir) {
@@ -31,9 +31,9 @@ public final class GeoClimate {
     }
 
     /** Hands each density function type to the loader's registration mechanism. */
-    public static void registerDensityFunctionTypes(BiConsumer<String, MapCodec<? extends DensityFunction>> register) {
-        register.accept("landmasses", LandmassFunction.MAP_CODEC);
-        register.accept("climate", ClimateFunction.MAP_CODEC);
+    public static void registerDensityFunctionTypes(BiConsumer<String, Codec<? extends DensityFunction>> register) {
+        register.accept("landmasses", LandmassFunction.MAP_CODEC.codec());
+        register.accept("climate", ClimateFunction.MAP_CODEC.codec());
     }
 
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {

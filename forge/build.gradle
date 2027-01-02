@@ -1,9 +1,9 @@
 plugins {
-    id 'net.neoforged.moddev'
+    id 'net.neoforged.moddev.legacyforge'
 }
 
-neoForge {
-    version = neoforge_version
+legacyForge {
+    version = forge_version
     runs {
         client { client(); gameDirectory = file('run/client') }
         server { server(); gameDirectory = file('run/server'); programArgument '--nogui' }
@@ -11,6 +11,16 @@ neoForge {
     mods {
         "${mod_id}" { sourceSet sourceSets.main }
     }
+}
+
+// Forge 1.20.1 runs with obfuscated (SRG) names, so mixins need a reference map.
+mixin {
+    add sourceSets.main, 'geoclimate.refmap.json'
+    config 'geoclimate.mixins.json'
+}
+
+dependencies {
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 }
 
 // The shared code is compiled straight into this jar.
@@ -22,3 +32,8 @@ sourceSets.main {
 sourceSets.main.resources.srcDir project(':common').layout.buildDirectory.dir('generated/worldgen')
 tasks.named('processResources') { dependsOn(':common:generateWorldgenData') }
 tasks.named('sourcesJar') { dependsOn(':common:generateWorldgenData') }
+
+// Forge 1.20.1 only loads mixin configs named in the jar manifest.
+tasks.named('jar') {
+    manifest.attributes('MixinConfigs': 'geoclimate.mixins.json')
+}

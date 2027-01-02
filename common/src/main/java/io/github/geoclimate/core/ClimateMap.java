@@ -71,7 +71,7 @@ public final class ClimateMap {
      * @param wobbleZ noise roughly [-1, 1] that bends borders along Z
      */
     public float temperature(double x, double z, double localTemperature, double wobbleX, double wobbleZ) {
-        float t = (float) Math.clamp(0.5 + 0.5 * this.variation * localTemperature / 0.6, 0.0, 1.0);
+        float t = (float) Maths.clamp(0.5 + 0.5 * this.variation * localTemperature / 0.6, 0.0, 1.0);
         double wx = x + this.wobble * wobbleX;
         double wz = z + this.wobble * wobbleZ;
         return this.banded() ? this.bandTemperature(wz, t) : this.zoneTemperature(wx, wz, t);
@@ -96,7 +96,7 @@ public final class ClimateMap {
             return temperature;
         }
         double allowed = "coastal".equals(this.frozenOceans) ? this.seaIceReach : 0.0;
-        double t = Math.clamp((-coastDistance - allowed) / SEA_ICE_FADE, 0.0, 1.0);
+        double t = Maths.clamp((-coastDistance - allowed) / SEA_ICE_FADE, 0.0, 1.0);
         double thaw = t * t * (3.0 - 2.0 * t);
         return (float) (temperature + (UNFROZEN_SEA - temperature) * thaw);
     }
@@ -246,7 +246,7 @@ public final class ClimateMap {
         if (here == other) {
             return a;
         }
-        double s = Math.clamp(twiceBorderDistance / (2.0 * this.transition), 0.0, 1.0);
+        double s = Maths.clamp(twiceBorderDistance / (2.0 * this.transition), 0.0, 1.0);
         // At the border s = 0 and the two sides meet at their average.
         double w = 0.5 + 0.5 * s * s * (3.0 - 2.0 * s);
         float b = other.temperature(t);

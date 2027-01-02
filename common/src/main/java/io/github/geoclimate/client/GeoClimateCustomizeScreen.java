@@ -1,5 +1,6 @@
 package io.github.geoclimate.client;
 
+import io.github.geoclimate.core.Maths;
 import com.mojang.serialization.Codec;
 import io.github.geoclimate.config.GeoClimateConfig;
 import io.github.geoclimate.core.LandmassLayout;
@@ -13,9 +14,9 @@ import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.layouts.LinearLayout;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.OptionsList;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
@@ -24,14 +25,16 @@ import net.minecraft.network.chat.Component;
  * tooltip on each explaining what it does in concrete terms. Done bakes the settings into
  * the world being created; Cancel and Escape leave it as it was.
  */
-public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
+public final class GeoClimateCustomizeScreen extends Screen {
     private static final String KEY = "geoclimate.customize.";
     private static final List<String> SPAWN_LANDMASSES =
         List.of("none", "medium_island", "large_island", "small_continent", "medium_continent", "large_continent");
     private static final List<String> LAYOUTS = List.of("zones", "bands");
     private static final GeoClimateConfig DEFAULTS = new GeoClimateConfig();
 
+    private final Screen lastScreen;
     private final Consumer<GeoClimateConfig> onDone;
+    private OptionsList list;
     private final GeoClimateConfig base;
 
     // Land and oceans
@@ -65,7 +68,8 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
     private final OptionInstance<Integer> seaIceReach;
 
     public GeoClimateCustomizeScreen(Screen parent, GeoClimateConfig initial, Consumer<GeoClimateConfig> onDone) {
-        super(parent, Minecraft.getInstance().options, Component.translatable(KEY + "title"));
+        super(Component.translatable(KEY + "title"));
+        this.lastScreen = parent;
         this.onDone = onDone;
         this.base = initial.copy().sanitized();
         GeoClimateConfig c = this.base;
@@ -118,17 +122,20 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
             v -> Component.translatable(KEY + "sea_ice_reach.tooltip", blocks(DEFAULTS.seaIceReach)));
     }
 
+    /**
+     * 1.20.1 has no ready-made options screen layout, so this one builds its own: the options
+     * list between a title line and a row of buttons. The list can only hold options, so the
+     * Land and Oceans rows come first and Climate follows, without section headings.
+     */
     @Override
-    protected void addOptions() {
-        this.addHeader(Component.translatable(KEY + "section.land"));
+    protected void init() {
+        this.list = new OptionsList(this.minecraft, this.width, this.height, 32, this.height - 32, 25);
         this.list.addSmall(this.spawnLandmass, this.landSize);
         this.list.addSmall(this.largeContinents, this.mediumContinents);
         this.list.addSmall(this.smallContinents, this.largeIslands);
         this.list.addSmall(this.mediumIslands, this.mushroomIslands);
         this.list.addSmall(this.separateLandmasses, this.coastWobble);
         this.list.addSmall(this.spawnX, this.spawnZ);
-
-        this.addHeader(Component.translatable(KEY + "section.climate"));
         this.list.addSmall(this.climateLayout, this.zoneSize);
         this.list.addSmall(this.bandWidth, this.bandOffset);
         this.list.addSmall(this.hot, this.warm);
@@ -136,20 +143,23 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
         this.list.addSmall(this.extremeSeparation, this.variation);
         this.list.addSmall(this.borderWobble, this.transition);
         this.list.addSmall(this.frozenOceans, this.seaIceReach);
-    }
+        this.addWidget(this.list);
 
-    /** 1.21.1's options list has no section headers, so a full-width centred label stands in for one. */
-    private void addHeader(Component text) {
-        this.list.addSmall(new net.minecraft.client.gui.components.StringWidget(310, 20, text, this.font).alignCenter(), null);
+        int y = this.height - 27;
+        int left = this.width / 2 - 154;
+        this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> this.done()).bounds(left, y, 100, 20).build());
+        this.addRenderableWidget(Button.builder(Component.translatable(KEY + "reset"), b -> this.resetToDefaults())
+            .tooltip(Tooltip.create(Component.translatable(KEY + "reset.tooltip"))).bounds(left + 104, y, 100, 20).build());
+        this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> this.onClose()).bounds(left + 208, y, 100, 20).build());
     }
 
     @Override
-    protected void addFooter() {
-        LinearLayout footer = this.layout.addToFooter(LinearLayout.horizontal().spacing(8));
-        footer.addChild(Button.builder(CommonComponents.GUI_DONE, b -> this.done()).width(98).build());
-        footer.addChild(Button.builder(Component.translatable(KEY + "reset"), b -> this.resetToDefaults())
-            .tooltip(Tooltip.create(Component.translatable(KEY + "reset.tooltip"))).width(98).build());
-        footer.addChild(Button.builder(CommonComponents.GUI_CANCEL, b -> this.onClose()).width(98).build());
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        this.renderBackground(graphics);
+        this.list.render(graphics, mouseX, mouseY, partialTick);
+        graphics.drawCenteredString(this.font, this.title, this.width / 2, 8, 0xFFFFFF);
+        graphics.drawCenteredString(this.font, Component.translatable(KEY + "sections"), this.width / 2, 20, 0xA0A0A0);
+        super.render(graphics, mouseX, mouseY, partialTick);
     }
 
     /** Escape and Cancel leave the world's settings unchanged. */
@@ -159,9 +169,6 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
     }
 
     private void done() {
-        if (this.list != null) {
-            this.list.applyUnsavedChanges();
-        }
         this.onDone.accept(this.read());
         this.minecraft.setScreen(this.lastScreen);
     }
@@ -229,7 +236,7 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
                 freq -> (int) Math.round(LandmassLayout.landmassChance(freq) * 100)
             ),
             Codec.INT,
-            Math.clamp(value, 0, 250),
+            Maths.clamp(value, 0, 250),
             v -> {}
         );
     }
@@ -250,7 +257,7 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
             (caption, v) -> Options.genericValueLabel(caption, label.apply(v)),
             new OptionInstance.IntRange(Math.floorDiv(min, step), Math.floorDiv(max, step)).xmap(i -> i * step, v -> Math.round((float) v / step)),
             Codec.INT,
-            Math.clamp(value, min, max),
+            Maths.clamp(value, min, max),
             v -> {}
         );
     }
@@ -270,7 +277,7 @@ public final class GeoClimateCustomizeScreen extends OptionsSubScreen {
             // Cycle buttons add "Caption: " themselves, so this is just the value.
             (caption, v) -> Component.translatable(KEY + name + "." + v),
             new OptionInstance.Enum<>(choices, Codec.STRING),
-            choices.contains(value) ? value : choices.getFirst(),
+            choices.contains(value) ? value : choices.get(0),
             v -> {}
         );
     }

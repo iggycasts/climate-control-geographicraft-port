@@ -1,5 +1,6 @@
 package io.github.geoclimate.config;
 
+import io.github.geoclimate.core.Maths;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -198,14 +199,14 @@ public final class GeoClimateConfig {
         }
         c.climateBorderWobble = Math.max(0, c.climateBorderWobble);
         c.climateTransitionWidth = Math.max(1, c.climateTransitionWidth);
-        c.localTemperatureVariation = Math.clamp(c.localTemperatureVariation, 0.0, 1.0);
-        c.largeContinentFrequency = Math.clamp(c.largeContinentFrequency, 0, 1000);
-        c.mediumContinentFrequency = Math.clamp(c.mediumContinentFrequency, 0, 1000);
-        c.smallContinentFrequency = Math.clamp(c.smallContinentFrequency, 0, 1000);
-        c.largeIslandFrequency = Math.clamp(c.largeIslandFrequency, 0, 1000);
-        c.mediumIslandFrequency = Math.clamp(c.mediumIslandFrequency, 0, 1000);
-        c.landExpansionRounds = Math.clamp(c.landExpansionRounds, 0, 8);
-        c.mushroomIslandIncidence = Math.clamp(c.mushroomIslandIncidence, 0, 1000);
+        c.localTemperatureVariation = Maths.clamp(c.localTemperatureVariation, 0.0, 1.0);
+        c.largeContinentFrequency = Maths.clamp(c.largeContinentFrequency, 0, 1000);
+        c.mediumContinentFrequency = Maths.clamp(c.mediumContinentFrequency, 0, 1000);
+        c.smallContinentFrequency = Maths.clamp(c.smallContinentFrequency, 0, 1000);
+        c.largeIslandFrequency = Maths.clamp(c.largeIslandFrequency, 0, 1000);
+        c.mediumIslandFrequency = Maths.clamp(c.mediumIslandFrequency, 0, 1000);
+        c.landExpansionRounds = Maths.clamp(c.landExpansionRounds, 0, 8);
+        c.mushroomIslandIncidence = Maths.clamp(c.mushroomIslandIncidence, 0, 1000);
         c.coastWobble = Math.max(0, c.coastWobble);
         String spawn = c.spawnLandmass == null ? "" : c.spawnLandmass.trim().toLowerCase(Locale.ROOT);
         if (!spawn.equals(NO_SPAWN_LANDMASS) && LandmassLayout.Category.fromConfigName(spawn) == null) {
@@ -220,7 +221,7 @@ public final class GeoClimateConfig {
             frozen = DEFAULT_FROZEN_OCEANS;
         }
         c.frozenOceans = frozen;
-        c.seaIceReach = Math.clamp(c.seaIceReach, 0, 4096);
+        c.seaIceReach = Maths.clamp(c.seaIceReach, 0, 4096);
         return c;
     }
 }

@@ -1,10 +1,10 @@
 plugins {
-    id 'net.neoforged.moddev'
+    id 'net.neoforged.moddev.legacyforge'
 }
 
 // Vanilla Minecraft only: code here must not touch Fabric or NeoForge APIs.
-neoForge {
-    neoFormVersion = neoform_version
+legacyForge {
+    mcpVersion = mcp_version
     // Tests can use vanilla classes (NBT, codecs) directly.
     addModdingDependenciesTo(sourceSets.test)
 }
@@ -46,14 +46,14 @@ tasks.register('generateWorldgenData') {
     description = 'Derives GeoClimate noise settings and terrain functions from vanilla data.'
     def classpath = configurations.compileClasspath
     inputs.files(classpath).withNormalizer(ClasspathNormalizer)
-    inputs.property('neoform', neoform_version)
+    inputs.property('mcp', mcp_version)
     dependsOn('createMinecraftArtifacts')
     outputs.dir(generatedWorldgen)
     doLast {
         // The worldgen data may be in any of the vanilla jars (1.21.1 keeps it in a separate resources jar).
         def artifacts = project.layout.buildDirectory.dir('moddev/artifacts').get().asFile.listFiles() ?: [] as File[]
         def jars = (classpath.files + artifacts.toList()).findAll {
-            it.name ==~ /vanilla-.*\.jar/ && !it.name.endsWith('-sources.jar') && it.name.contains(neoform_version)
+            it.name ==~ /vanilla-.*\.jar/ && !it.name.endsWith('-sources.jar') && it.name.contains(mcp_version)
         }.unique()
         if (jars.isEmpty()) throw new GradleException('Vanilla Minecraft jar not found on the compile classpath')
         def jar = jars.first()

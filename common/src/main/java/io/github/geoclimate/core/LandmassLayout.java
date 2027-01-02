@@ -147,8 +147,8 @@ public final class LandmassLayout {
 
     /** Signed distance to the nearest coast in blocks: positive on land, negative at sea. */
     public double coastDistance(double x, double z, double detail, double roughness) {
-        detail = Math.clamp(detail, -1.0, 1.0);
-        roughness = Math.clamp(roughness, -1.0, 1.0);
+        detail = Maths.clamp(detail, -1.0, 1.0);
+        roughness = Maths.clamp(roughness, -1.0, 1.0);
         // Top two distances over every landmass, floored at -OCEAN_FLOOR_DISTANCE.
         double best = -OCEAN_FLOOR_DISTANCE;
         double second = -OCEAN_FLOOR_DISTANCE;
@@ -268,7 +268,7 @@ public final class LandmassLayout {
             return value;
         }
         // Blend from the surrounding ocean floor down into the mushroom fields band.
-        double t = Math.clamp((radius * 2.0 - distance) / radius, 0.0, 1.0);
+        double t = Maths.clamp((radius * 2.0 - distance) / radius, 0.0, 1.0);
         return (float) (value + (MUSHROOM - value) * t * t * (3.0 - 2.0 * t));
     }
 }

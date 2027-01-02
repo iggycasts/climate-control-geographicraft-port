@@ -61,8 +61,8 @@ class GeoClimateConfigTest {
         original.largeContinentFrequency = 0;
         original.bandedClimateWidth = 3000;
         original.localTemperatureVariation = 0.35;
-        JsonElement saved = GeoClimateConfig.CODEC.encodeStart(JsonOps.INSTANCE, original).getOrThrow();
-        GeoClimateConfig loaded = GeoClimateConfig.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
+        JsonElement saved = GeoClimateConfig.CODEC.encodeStart(JsonOps.INSTANCE, original).result().orElseThrow();
+        GeoClimateConfig loaded = GeoClimateConfig.CODEC.parse(JsonOps.INSTANCE, saved).result().orElseThrow();
         assertEquals(original, loaded);
         assertEquals(original.hashCode(), loaded.hashCode());
         assertEquals(original, original.copy());
@@ -74,7 +74,7 @@ class GeoClimateConfigTest {
     void worldDataToleratesOldFields() {
         GeoClimateConfig loaded = GeoClimateConfig.CODEC
             .parse(JsonOps.INSTANCE, JsonParser.parseString("{\"forceStartContinent\": false, \"hotIncidence\": 5}"))
-            .getOrThrow();
+            .result().orElseThrow();
         assertEquals("none", loaded.spawnLandmass);
         assertEquals(5, loaded.hotIncidence);
         assertEquals(new GeoClimateConfig().coolIncidence, loaded.coolIncidence);
@@ -91,8 +91,8 @@ class GeoClimateConfigTest {
         original.extremeClimateSeparation = true;
         original.spawnLandmass = "medium_continent";
         original.localTemperatureVariation = 0.35;
-        net.minecraft.nbt.Tag saved = GeoClimateConfig.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, original).getOrThrow();
-        GeoClimateConfig loaded = GeoClimateConfig.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, saved).getOrThrow();
+        net.minecraft.nbt.Tag saved = GeoClimateConfig.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, original).result().orElseThrow();
+        GeoClimateConfig loaded = GeoClimateConfig.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, saved).result().orElseThrow();
         assertEquals(original, loaded);
     }
 

@@ -1,7 +1,7 @@
 # GeoClimate
 
-Continents, oceans and climate zones you can configure, for Minecraft 1.21.1 on
-**Fabric** and **NeoForge**. An unofficial successor to
+Continents, oceans and climate zones you can configure, for Minecraft 1.20.1 on
+**Fabric** and **Forge**. An unofficial successor to
 [Climate Control / Geographicraft](https://github.com/Zeno410/Geographicraft)
 by Zeno410, rewritten for the noise-based world generator Minecraft has used
 since 1.18. Licensed LGPL-3.0-or-later, like the original (see `NOTICE.md`).
@@ -117,7 +117,7 @@ Mods and data packs that replace the whole overworld (they ship their own
 so in vanilla they would silently replace GeoClimate. In a world created as
 GeoClimate, GeoClimate combines with them instead: their terrain shaping,
 biomes and surface, with GeoClimate's continents and climate. This is tested
-with Terralith 3.0.0 for Minecraft 26.4.1; not yet tested with Terralith on 1.21.1. `/geoclimate info` shows whether
+with Terralith 3.0.0 for Minecraft 26.4.1; not yet tested with Terralith on 1.20.1. `/geoclimate info` shows whether
 it's active.
 
 Terralith switches some special terrain (arches, craters, calderas, spikes,
@@ -155,13 +155,13 @@ version.
 
 ## Building
 
-Needs JDK 21 (Minecraft 1.21.1) and JDK 25 (to run Gradle).
+Needs JDK 17 (Minecraft 1.20.1), JDK 21 (Forge build tools) and JDK 25 (to run Gradle).
 
 ```bash
 ./gradlew build
 ```
 
-Jars land in `fabric/build/libs/` and `neoforge/build/libs/`. The Fabric jar
+Jars land in `fabric/build/libs/` and `forge/build/libs/`. The Fabric jar
 needs Fabric API.
 
 ```bash
@@ -176,6 +176,6 @@ needs Fabric API.
 |---|---|
 | `common/` | All logic, against vanilla classes only (via NeoForm). Compiled into both jars. |
 | `common/src/main/java/.../core/` | Pure-Java generators, unit-tested without Minecraft. |
-| `fabric/`, `neoforge/` | Thin entry points: register the two density function types and the command, load the config. |
+| `fabric/`, `forge/` | Thin entry points: register the two density function types and the command, load the config. |
 
 Versions live in `gradle.properties`.

@@ -44,8 +44,9 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          # 21 builds Minecraft 1.21.1; 25 (the last, so the default) runs Gradle.
+          # 17 builds Minecraft 1.20.1, 21 runs Forge's build tools, 25 (the last, so the default) runs Gradle.
           java-version: |
+            17
             21
             25
 
@@ -56,6 +57,6 @@ jobs:
 
       - name: Attach jars to the release
         run: |
-          jars=$(ls fabric/build/libs/*.jar neoforge/build/libs/*.jar | grep -v -- '-sources.jar')
+          jars=$(ls fabric/build/libs/*.jar forge/build/libs/*.jar | grep -v -- '-sources.jar')
           echo "Attaching: $jars"
           gh release upload "$TAG" $jars --clobber
