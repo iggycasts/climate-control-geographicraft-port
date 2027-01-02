@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2 — unreleased
+
+- **GeoClimate in Default worlds.** New worlds of the Default world type now use
+  GeoClimate, on single player and dedicated servers. The Customize button works
+  for Default worlds, with a **Use GeoClimate** switch to keep one world vanilla,
+  and `applyToDefaultWorlds` in the config file turns it off for all new worlds.
+  Existing worlds never change. Works with Terralith the same way as the
+  GeoClimate world type.
+
 ## 0.1.1 — first release
 
 GeoClimate brings Climate Control / Geographicraft's control over continents,

@@ -19,10 +19,15 @@ yellow-green warm, orange hot.
 
 On Fabric, GeoClimate also needs [Fabric API](https://modrinth.com/mod/fabric-api).
 
-- **Single player:** Create World → World → World Type → **GeoClimate**, then
-  **Customize** to change any setting for that world (see below).
-- **Server:** in `server.properties`, before the world is created:
-  `level-type=geoclimate\:geoclimate`
+- **Default worlds use GeoClimate.** New worlds of the normal Default world type
+  get GeoClimate's continents and climates, on single player and servers alike.
+  **Customize** (World tab) changes the settings for that world, and its **Use
+  GeoClimate** switch turns GeoClimate off for just that world. To turn it off
+  for all new worlds, set `applyToDefaultWorlds` to `false` in
+  `config/geoclimate.json`. Existing worlds never change.
+- **GeoClimate world type:** World Type → **GeoClimate** is still available, and
+  works whatever `applyToDefaultWorlds` says. On a server:
+  `level-type=geoclimate\:geoclimate`.
 - **Settings file:** `config/geoclimate.json`, written with defaults on first
   start. It provides the starting values on the Customize screen, and the
   settings for worlds created without it (servers).
@@ -60,6 +65,7 @@ original's smallest size).
 
 | Setting | Default | What it does |
 |---|---|---|
+| `applyToDefaultWorlds` | true | New Default worlds use GeoClimate. Existing worlds are never changed. Like the original's `suppressInStandardWorlds` (which was off by default). |
 | `bandedClimateWidth` | 0 | Above 0: climate depends on latitude (Z), in the original's repeating order warm, hot, warm, cool, snowy, cool. 0 uses zones instead. |
 | `bandedClimateOffset` | 0 | Shifts the bands by this many bands. |
 | `climateZoneSize` | 1536 | Typical width of one climate zone. |
@@ -107,8 +113,7 @@ Settings left out keep their defaults.
 
 From the original: per-biome frequency settings and modded-biome packages,
 mountain chains, river reduction and wider rivers, wide beaches, village biome
-control, random biomes, and applying the changes to the Default world type
-(`suppressInStandardWorlds` etc.). GeoClimate is a separate world type instead.
+control, and random biomes.
 
 ## Other world generation mods
 
